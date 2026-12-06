@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Sparkles,
   RefreshCw,
+  FolderOpen,
 } from 'lucide-react';
 
 interface MisAjustesViewProps {
@@ -270,72 +271,97 @@ export const MisAjustesView: React.FC<MisAjustesViewProps> = ({
               className="hidden"
             />
 
-            {templateFileName ? (
-              <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-start justify-between gap-4">
-                <div className="flex items-start gap-3">
+            {templateFileName && (
+              <div className="px-4 py-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-emerald-900">
-                        Plantilla Activa
-                      </span>
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-200/70 text-emerald-800">
-                        Enlazada
-                      </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-emerald-900">
+                      Plantilla Activa Enlazada
                     </div>
-                    <p className="text-xs font-medium text-emerald-800 mt-0.5 flex items-center gap-2">
-                      <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>{templateFileName}</span>
+                    <p className="text-xs font-medium text-emerald-800 mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                      <span className="font-semibold">{templateFileName}</span>
                       {templateFileSize && (
                         <>
-                          <span className="text-emerald-500">·</span>
-                          <span className="text-emerald-700">{formatFileSize(templateFileSize)}</span>
+                          <span className="text-emerald-500" aria-hidden="true">·</span>
+                          <span className="tabular-nums">{formatFileSize(templateFileSize)}</span>
                         </>
                       )}
                       {templateLoadedAt && (
                         <>
-                          <span className="text-emerald-500">·</span>
-                          <span className="text-emerald-600">Actualizada {templateLoadedAt}</span>
+                          <span className="text-emerald-500" aria-hidden="true">·</span>
+                          <span className="tabular-nums">Actualizada {templateLoadedAt}</span>
                         </>
                       )}
                     </p>
                   </div>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="shrink-0 flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-emerald-800 bg-white hover:bg-emerald-100 rounded-md transition-colors border border-emerald-300 cursor-pointer"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                  <span>Reemplazar plantilla</span>
-                </button>
-              </div>
-            ) : (
-              <div
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all ${
-                  isDragging
-                    ? 'border-blue-500 bg-blue-50/60'
-                    : 'border-slate-300 hover:border-slate-400 bg-slate-50/50 hover:bg-slate-50'
-                }`}
-              >
-                <div className="w-10 h-10 mx-auto rounded-full bg-blue-50 flex items-center justify-center text-blue-600 mb-2">
-                  <Upload className="w-5 h-5" />
-                </div>
-                <p className="text-xs font-semibold text-slate-800">
-                  Arrastra aquí tu nueva plantilla <span className="text-blue-700">Config.xlsx</span>
-                </p>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  o haz clic para examinar
-                </p>
+                <span className="text-xs font-semibold text-emerald-700">Activa</span>
               </div>
             )}
+
+            {/* Área Amplia y Prominente para Cargar o Reemplazar Config.xlsx */}
+            <div
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className={`group border-2 border-dashed rounded-xl min-h-[195px] px-6 py-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 select-none ${
+                isDragging
+                  ? 'border-emerald-600 bg-emerald-50 ring-4 ring-emerald-500/20 scale-[1.01] shadow-md'
+                  : templateFileName
+                  ? 'border-emerald-300 hover:border-emerald-500 bg-slate-50/70 hover:bg-emerald-50/40'
+                  : 'border-blue-300 hover:border-blue-500 bg-blue-50/30 hover:bg-blue-50/60'
+              }`}
+            >
+              <div
+                className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-4 transition-all duration-200 ${
+                  isDragging
+                    ? 'bg-emerald-600 text-white scale-110 shadow-md'
+                    : templateFileName
+                    ? 'bg-white border border-emerald-200 text-emerald-600 group-hover:bg-emerald-50 group-hover:scale-105 shadow-xs'
+                    : 'bg-white border border-blue-200 text-blue-600 group-hover:bg-blue-50 group-hover:scale-105 shadow-xs'
+                }`}
+              >
+                <Upload className="w-7 h-7 stroke-[2]" />
+              </div>
+
+              <p className="text-base font-bold text-slate-900">
+                {isDragging
+                  ? 'Suelta aquí tu archivo Config.xlsx'
+                  : templateFileName
+                  ? 'Arrastra aquí tu nueva plantilla Config.xlsx para reemplazarla'
+                  : 'Arrastra aquí tu plantilla base Config.xlsx'}
+              </p>
+              <p className="text-xs text-slate-500 mt-1.5 max-w-md">
+                Puedes arrastrar y soltar el archivo directamente sobre toda esta zona o hacer clic en el botón inferior (.xlsx, .xls).
+              </p>
+
+              <div className="mt-5">
+                <span
+                  className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white shadow-xs transition-colors ${
+                    templateFileName
+                      ? 'bg-emerald-600 group-hover:bg-emerald-700'
+                      : 'bg-blue-600 group-hover:bg-blue-700'
+                  }`}
+                >
+                  {templateFileName ? (
+                    <>
+                      <RefreshCw className="w-4 h-4" />
+                      <span>Reemplazar plantilla Config.xlsx</span>
+                    </>
+                  ) : (
+                    <>
+                      <FolderOpen className="w-4 h-4" />
+                      <span>Seleccionar plantilla Config.xlsx</span>
+                    </>
+                  )}
+                </span>
+              </div>
+            </div>
           </div>
 
           {/* Botón Guardar Cambios */}

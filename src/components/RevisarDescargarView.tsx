@@ -57,6 +57,54 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
   const [mappedCount, setMappedCount] = useState<number | null>(null);
   const [csvSuccess, setCsvSuccess] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  // Interruptor manual de Jornada Extendida / Horas Extras (siempre inicia APAGADO por defecto)
+  const [allowOvertime, setAllowOvertime] = useState<boolean>(false);
+
+  // Modal de edición espaciosa de título de actividad
+  const [editingTitleActivity, setEditingTitleActivity] = useState<{
+    id: string;
+    project: string;
+    sheetLabel: string;
+  } | null>(null);
+  const [tempTitle, setTempTitle] = useState<string>('');
+
+  const handleOpenTitleModal = (act: DailyActivity, sheetLabel: string) => {
+    setEditingTitleActivity({
+      id: act.id,
+      project: act.project,
+      sheetLabel,
+    });
+    setTempTitle(act.project);
+  };
+
+  const handleCloseTitleModal = () => {
+    setEditingTitleActivity(null);
+    setTempTitle('');
+  };
+
+  const handleSaveTitleModal = () => {
+    if (editingTitleActivity) {
+      const cleanedTitle = tempTitle.replace(/\s*\n\s*/g, ' ').trim();
+      handleUpdateActivity(editingTitleActivity.id, 'project', cleanedTitle);
+    }
+    handleCloseTitleModal();
+  };
+
+  // Atajos de teclado para el modal de título: Escape cierra, Enter / Ctrl+Enter guarda
+  useEffect(() => {
+    if (!editingTitleActivity) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleCloseTitleModal();
+      } else if (e.key === 'Enter' && (!e.shiftKey || e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        handleSaveTitleModal();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [editingTitleActivity, tempTitle]);
 
   // Modal de edición espaciosa de descripción
   const [editingDescriptionActivity, setEditingDescriptionActivity] = useState<{
@@ -89,7 +137,7 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
     handleCloseDescriptionModal();
   };
 
-  // Atajos de teclado para el modal: Escape cierra, Ctrl+Enter guarda
+  // Atajos de teclado para el modal de descripción: Escape cierra, Ctrl+Enter guarda
   useEffect(() => {
     if (!editingDescriptionActivity) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -143,14 +191,24 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
     }, 0);
   }, [activities]);
 
-  const targetSeconds = 8 * 3600; // 28800 segundos = 08:00:00 exactas
-  const isTargetMet = totalSeconds === targetSeconds;
-  const missingSeconds = targetSeconds - totalSeconds;
+  const targetSeconds = 8 * 3600; // 28800 segundos = 08:00:00 base
+  const isExactTarget = totalSeconds === targetSeconds;
+  const isOvertime = totalSeconds > targetSeconds;
+  const isUnderTarget = totalSeconds < targetSeconds;
+  const missingSeconds = Math.max(0, targetSeconds - totalSeconds);
+  const overtimeSeconds = Math.max(0, totalSeconds - targetSeconds);
+
+  // Regla de validación dual:
+  // - Modo Estándar (allowOvertime = false): exige exactamente 08:00:00
+  // - Modo Jornada Extendida (allowOvertime = true): piso mínimo >= 08:00:00 (sin límite superior)
+  const canExport = allowOvertime
+    ? totalSeconds >= targetSeconds
+    : totalSeconds === targetSeconds;
 
   const totalFormatted = formatSecondsToHHMMSS(totalSeconds);
   const targetFormatted = '08:00:00';
-  const missingFormatted = formatSecondsToHHMMSS(Math.max(0, missingSeconds));
-  const excessFormatted = formatSecondsToHHMMSS(Math.max(0, totalSeconds - targetSeconds));
+  const missingFormatted = formatSecondsToHHMMSS(missingSeconds);
+  const excessFormatted = formatSecondsToHHMMSS(overtimeSeconds);
 
   // Edit single field of an activity
   const handleUpdateActivity = (
@@ -242,7 +300,7 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
 
   // Primary Action: Descargar Config.xlsx (Para Script SACE) with Agnostic Template Injection
   const handleDownloadConfigXlsx = () => {
-    if (!isTargetMet) return;
+    if (!canExport) return;
 
     setIsExporting(true);
     setTimeout(() => {
@@ -343,19 +401,21 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
           {/* Card 1: Candado de Horas en Formato HH:MM:SS */}
           <div
             className={`p-4 rounded-xl border transition-colors ${
-              isTargetMet
+              canExport
                 ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
                 : 'bg-amber-50/80 border-amber-200 text-amber-950'
             }`}
           >
             <div className="flex items-center justify-between text-xs mb-1">
               <span className="font-semibold flex items-center gap-1">
-                {isTargetMet ? (
+                {canExport ? (
                   <Unlock className="w-3.5 h-3.5 text-emerald-600" />
                 ) : (
                   <Lock className="w-3.5 h-3.5 text-amber-600" />
                 )}
-                <span>Candado Reglamentario</span>
+                <span>
+                  {allowOvertime ? 'Candado · Jornada Extendida' : 'Candado Reglamentario'}
+                </span>
               </span>
               <Clock className="w-3.5 h-3.5 opacity-60" />
             </div>
@@ -369,18 +429,39 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
               </span>
             </div>
 
+            {/* Desglose explícito de jornada base + tiempo extra cuando supera 08:00:00 */}
+            {isOvertime && (
+              <div
+                className={`mt-1.5 text-[11px] font-mono font-semibold tabular-nums flex items-center gap-1.5 ${
+                  allowOvertime ? 'text-emerald-800' : 'text-amber-900'
+                }`}
+              >
+                <span>Base: {targetFormatted}</span>
+                <span aria-hidden="true">·</span>
+                <span>+{excessFormatted} extra</span>
+              </div>
+            )}
+
             <div className="mt-2 text-xs font-semibold">
-              {isTargetMet ? (
+              {isExactTarget ? (
                 <span className="text-emerald-700 flex items-center gap-1 font-mono">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
                   Jornada Completa: {targetFormatted} / {targetFormatted}
                 </span>
+              ) : isOvertime && allowOvertime ? (
+                <span className="text-emerald-700 flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
+                  Jornada extendida autorizada para descarga
+                </span>
+              ) : isOvertime ? (
+                <span className="text-amber-800 flex items-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                  Excede por +{excessFormatted} · Revisa duplicados o habilita horas extras
+                </span>
               ) : (
                 <span className="text-amber-800 flex items-center gap-1">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
-                  {missingSeconds > 0
-                    ? `Faltan ${missingFormatted} para completar la jornada`
-                    : `Exceso de ${excessFormatted} sobre la meta`}
+                  Faltan {missingFormatted} para completar la jornada mínima
                 </span>
               )}
             </div>
@@ -418,17 +499,88 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
           </div>
         </div>
 
-        {/* ALERTA ÁMBAR + BOTÓN RÁPIDO SI FALTAN HORAS */}
-        {!isTargetMet && missingSeconds > 0 && (
-          <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 animate-in fade-in duration-200">
+        {/* INTERRUPTOR MANUAL: JORNADA EXTENDIDA / HORAS EXTRAS */}
+        <div
+          className={`mt-4 px-4 py-3 rounded-xl border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-colors ${
+            allowOvertime
+              ? 'bg-blue-50/70 border-blue-200'
+              : 'bg-slate-50/80 border-slate-200/90'
+          }`}
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <div
+              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                allowOvertime
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-slate-200/80 text-slate-600'
+              }`}
+            >
+              <Clock className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <label
+                  htmlFor="overtime-mode-toggle"
+                  className="text-xs font-bold text-slate-900 cursor-pointer"
+                >
+                  Habilitar Horas Extras / Jornada Extendida
+                </label>
+                <span
+                  className={`text-[11px] font-semibold ${
+                    allowOvertime ? 'text-blue-700' : 'text-slate-500'
+                  }`}
+                >
+                  {allowOvertime ? '· Modo Extendido (≥ 08:00:00)' : '· Modo Estándar (08:00:00 exactas)'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                {allowOvertime
+                  ? 'Autorizado manualmente: permite exportar reportes que superen las 08:00:00 conservando todas las actividades íntegras.'
+                  : 'Validación estricta activa para evitar exportar actividades duplicadas por accidente. Enciéndelo solo si trabajaste tiempo extra.'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            id="overtime-mode-toggle"
+            type="button"
+            role="switch"
+            aria-checked={allowOvertime}
+            onClick={() => setAllowOvertime((prev) => !prev)}
+            className="flex items-center gap-2.5 shrink-0 self-end sm:self-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg p-1"
+          >
+            <span
+              className={`text-xs font-semibold whitespace-nowrap ${
+                allowOvertime ? 'text-blue-700' : 'text-slate-500'
+              }`}
+            >
+              {allowOvertime ? 'Activado' : 'Desactivado'}
+            </span>
+            <span
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 ${
+                allowOvertime ? 'bg-blue-600' : 'bg-slate-300'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                  allowOvertime ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </span>
+          </button>
+        </div>
+
+        {/* ALERTA ÁMBAR + BOTÓN RÁPIDO SI FALTAN HORAS (aplica tanto en modo estándar como extendido) */}
+        {isUnderTarget && missingSeconds > 0 && (
+          <div className="mt-3 p-4 rounded-xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 animate-in fade-in duration-200">
             <div className="flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
               <div>
                 <p className="text-xs font-bold text-amber-900">
-                  Candado de 8 horas activo: Faltan <span className="font-mono">{missingFormatted}</span> para completar la jornada
+                  Piso mínimo de 8 horas activo: Faltan <span className="font-mono tabular-nums">{missingFormatted}</span> para completar la jornada
                 </p>
                 <p className="text-[11px] text-amber-700 mt-0.5">
-                  El Sistema Administrativo de Costos Empresariales (SACE) exige que el archivo sume exactamente 08:00:00 para evitar observaciones laborales.
+                  El Sistema Administrativo de Costos Empresariales (SACE) exige al menos 08:00:00 registradas para habilitar la exportación.
                 </p>
               </div>
             </div>
@@ -441,6 +593,52 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
               <Sparkles className="w-3.5 h-3.5" />
               <span>+ Asignar tiempo faltante ({missingFormatted})</span>
             </button>
+          </div>
+        )}
+
+        {/* ALERTA ORIENTATIVA CUANDO HAY EXCEDENTE Y EL INTERRUPTOR ESTÁ APAGADO */}
+        {isOvertime && !allowOvertime && (
+          <div className="mt-3 p-4 rounded-xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 animate-in fade-in duration-200">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-bold text-amber-900">
+                  Tiempo excedente detectado:{' '}
+                  <span className="font-mono tabular-nums">+{excessFormatted} extra</span> sobre la jornada base ({targetFormatted})
+                </p>
+                <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                  Revisa la tabla para confirmar que no existan actividades duplicadas provenientes de distintas fuentes. Si trabajaste jornada extendida, enciende el interruptor de <strong>Horas Extras</strong> para habilitar la descarga.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAllowOvertime(true)}
+              className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap"
+            >
+              <Unlock className="w-3.5 h-3.5" />
+              <span>Habilitar Horas Extras (+{excessFormatted})</span>
+            </button>
+          </div>
+        )}
+
+        {/* CONFIRMACIÓN VISUAL CUANDO JORNADA EXTENDIDA ESTÁ ACTIVA CON EXCEDENTE */}
+        {isOvertime && allowOvertime && (
+          <div className="mt-3 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900 animate-in fade-in duration-200">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                <strong>Desglose autorizado:</strong>{' '}
+                <span className="font-mono tabular-nums font-semibold">{targetFormatted}</span> jornada base{' '}
+                <span className="text-emerald-600 font-bold">+</span>{' '}
+                <span className="font-mono tabular-nums font-bold text-emerald-800">{excessFormatted} extra</span>{' '}
+                <span className="text-emerald-700">(Total: <strong className="font-mono tabular-nums">{totalFormatted}</strong>)</span>
+              </span>
+            </div>
+            <span className="text-[11px] font-medium text-emerald-700">
+              Se exportarán todas las actividades íntegras sin recortes.
+            </span>
           </div>
         )}
       </div>
@@ -471,15 +669,26 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
             </div>
           </div>
 
-          <div className="text-xs text-slate-500">
-            Total registrado:{' '}
-            <strong
-              className={`text-sm tabular-nums font-mono font-bold tracking-wider ${
-                isTargetMet ? 'text-emerald-700' : 'text-amber-700'
-              }`}
-            >
-              {totalFormatted} / {targetFormatted}
-            </strong>
+          <div className="text-right">
+            <div className="text-xs text-slate-500">
+              Total registrado:{' '}
+              <strong
+                className={`text-sm tabular-nums font-mono font-bold tracking-wider ${
+                  canExport ? 'text-emerald-700' : 'text-amber-700'
+                }`}
+              >
+                {totalFormatted} / {targetFormatted}
+              </strong>
+            </div>
+            {isOvertime && (
+              <div
+                className={`text-[11px] font-mono font-semibold tabular-nums mt-0.5 ${
+                  allowOvertime ? 'text-emerald-700' : 'text-amber-700'
+                }`}
+              >
+                {targetFormatted} base · +{excessFormatted} extra
+              </div>
+            )}
           </div>
         </div>
 
@@ -513,17 +722,34 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
                       </span>
                     </td>
 
-                    {/* 2. Actividad (Ancho flexible y compacto) */}
-                    <td className="w-[14%] min-w-[110px] px-2.5 py-2">
-                      <input
-                        type="text"
-                        value={act.project}
-                        onChange={(e) =>
-                          handleUpdateActivity(act.id, 'project', e.target.value)
+                    {/* 2. Actividad: Vista previa + Botón para abrir Modal amplio de título */}
+                    <td className="w-[15%] min-w-[125px] max-w-[200px] px-2.5 py-2">
+                      <div
+                        onClick={() => handleOpenTitleModal(act, sheetLabel)}
+                        className="group/title flex items-start justify-between gap-1.5 p-1.5 rounded-lg border border-transparent hover:border-blue-200 hover:bg-blue-50/40 cursor-pointer transition-all"
+                        title={
+                          act.project
+                            ? `${act.project} — Clic para ver y editar el título completo`
+                            : 'Clic para editar el título de la actividad'
                         }
-                        className="w-full px-2 py-1 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-blue-500 rounded text-xs font-semibold text-slate-900 transition-colors truncate"
-                        title="Clic para editar nombre de actividad"
-                      />
+                      >
+                        <span className="text-xs font-semibold text-slate-900 leading-snug line-clamp-2 select-none pr-0.5 break-words">
+                          {act.project || (
+                            <span className="italic font-normal text-slate-400">Sin título...</span>
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenTitleModal(act, sheetLabel);
+                          }}
+                          className="p-1 rounded text-slate-400 group-hover/title:text-blue-600 group-hover/title:bg-white border border-transparent group-hover/title:border-blue-200 shrink-0 transition-colors shadow-2xs cursor-pointer"
+                          title="Editar título completo"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
 
                     {/* 3. Cliente (<select> dinámico compacto) */}
@@ -645,16 +871,20 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
                 <td className="px-2 py-2.5 text-center">
                   <span
                     className={`text-sm tabular-nums font-mono font-black tracking-wider ${
-                      isTargetMet ? 'text-emerald-700' : 'text-amber-700'
+                      canExport ? 'text-emerald-700' : 'text-amber-700'
                     }`}
                   >
                     {totalFormatted}
                   </span>
                 </td>
-                <td colSpan={2} className="px-2.5 py-2.5 text-xs font-normal text-slate-500">
-                  {isTargetMet
+                <td colSpan={2} className="px-2.5 py-2.5 text-xs font-normal text-slate-600">
+                  {isExactTarget
                     ? '✓ Cumple con las 08:00:00 obligatorias de SACE'
-                    : '⚠ Debe cuadrar a 08:00:00 para habilitar la descarga'}
+                    : isOvertime && allowOvertime
+                    ? `✓ Jornada extendida autorizada: ${targetFormatted} base · +${excessFormatted} extra`
+                    : isOvertime
+                    ? `⚠ Excede por +${excessFormatted} extra — verifica duplicados o habilita Horas Extras`
+                    : `⚠ Faltan ${missingFormatted} para alcanzar el mínimo de 08:00:00`}
                 </td>
               </tr>
             </tfoot>
@@ -694,9 +924,9 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
             <button
               type="button"
               onClick={handleDownloadConfigXlsx}
-              disabled={!isTargetMet || isExporting}
+              disabled={!canExport || isExporting}
               className={`px-6 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-sm ${
-                isTargetMet
+                canExport
                   ? 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-blue-500/20 cursor-pointer'
                   : 'bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300/80'
               }`}
@@ -711,10 +941,19 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
                   <Check className="w-4 h-4 text-white" />
                   <span>¡Config.xlsx Descargado ({mappedCount || 12} vars mapeadas)!</span>
                 </>
-              ) : !isTargetMet ? (
+              ) : !canExport ? (
                 <>
                   <Lock className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Completa 08:00:00 para habilitar descarga</span>
+                  <span>
+                    {isOvertime
+                      ? 'Habilita Horas Extras o ajusta a 08:00:00'
+                      : 'Completa 08:00:00 para habilitar descarga'}
+                  </span>
+                </>
+              ) : isOvertime && allowOvertime ? (
+                <>
+                  <Download className="w-4 h-4" />
+                  <span>Descargar Config.xlsx ({totalFormatted} · Con Horas Extras)</span>
                 </>
               ) : (
                 <>
@@ -726,6 +965,104 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* MODAL DE EDICIÓN AMPLIA DE TÍTULO DE ACTIVIDAD */}
+      {editingTitleActivity && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={handleCloseTitleModal}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Encabezado del Modal */}
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+                  <Edit3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Editar Título de Actividad
+                    </h3>
+                    <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-100/70 text-blue-800 border border-blue-200">
+                      {editingTitleActivity.sheetLabel}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Visualiza y edita el nombre completo de la actividad sin recortes de espacio.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCloseTitleModal}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                title="Cerrar (Escape)"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Cuerpo del Modal con Campo Amplio */}
+            <div className="p-6 space-y-3">
+              <div className="flex items-center justify-between text-xs text-slate-500">
+                <label htmlFor="modal-title-textarea" className="font-semibold text-slate-700">
+                  Nombre / Título de la actividad:
+                </label>
+                <span className="tabular-nums font-mono text-[11px] text-slate-400">
+                  {tempTitle.length} caracteres
+                </span>
+              </div>
+
+              <textarea
+                id="modal-title-textarea"
+                rows={3}
+                value={tempTitle}
+                onChange={(e) => setTempTitle(e.target.value)}
+                autoFocus
+                onFocus={(e) => {
+                  const len = e.currentTarget.value.length;
+                  e.currentTarget.setSelectionRange(len, len);
+                }}
+                placeholder="Escribe el título claro y descriptivo de la actividad realizada..."
+                className="w-full p-3.5 text-sm font-medium text-slate-900 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-3 focus:ring-blue-100 rounded-xl leading-relaxed resize-none transition-all"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 pt-1">
+                <span>
+                  Se inyectará directamente en la celda <strong>CP001_NOMBRE_ACTIVIDAD_INPUT</strong> de Config.xlsx.
+                </span>
+                <span className="hidden sm:inline font-mono text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded border border-slate-200">
+                  Enter / Ctrl + Enter para guardar
+                </span>
+              </div>
+            </div>
+
+            {/* Pie del Modal con Botones */}
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200/80 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={handleCloseTitleModal}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveTitleModal}
+                className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
+              >
+                <Check className="w-4 h-4" />
+                <span>Guardar Cambios</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL DE EDICIÓN AMPLIA DE DESCRIPCIÓN */}
       {editingDescriptionActivity && (

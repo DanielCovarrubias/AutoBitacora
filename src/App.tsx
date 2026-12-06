@@ -16,6 +16,7 @@ import { WelcomeModal } from './components/WelcomeModal';
 import { PrepararDiaView } from './components/PrepararDiaView';
 import { RevisarDescargarView } from './components/RevisarDescargarView';
 import { MisAjustesView } from './components/MisAjustesView';
+import { TemplateUploadModal } from './components/TemplateUploadModal';
 import { ShieldCheck } from 'lucide-react';
 
 export default function App() {
@@ -28,6 +29,7 @@ export default function App() {
     const loaded = loadSettings();
     return !loaded.isConfigured;
   });
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState<boolean>(false);
 
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     const today = new Date();
@@ -41,15 +43,19 @@ export default function App() {
     setIsWelcomeModalOpen(false);
   };
 
-  // Add daily activity
-  const handleAddActivity = (activity: Omit<DailyActivity, 'id'>) => {
-    const newAct: DailyActivity = {
-      ...activity,
-      id: `act-${Date.now()}`,
+  // Quick update template (Config.xlsx) from top bar or modal
+  const handleUpdateTemplate = (templateData: {
+    templateFileName: string;
+    templateFileSize: number;
+    templateLoadedAt: string;
+    templateBinaryBase64: string | null;
+  }) => {
+    const updated: AppSettings = {
+      ...settings,
+      ...templateData,
     };
-    const updated = [newAct, ...activities];
-    setActivities(updated);
-    saveDailyActivities(updated);
+    setSettings(updated);
+    saveSettings(updated);
   };
 
   // Remove daily activity
@@ -71,6 +77,7 @@ export default function App() {
         currentTab={currentTab}
         onSelectTab={(tab) => setCurrentTab(tab)}
         settings={settings}
+        onOpenTemplateModal={() => setIsTemplateModalOpen(true)}
       />
 
       {/* Main View Area */}
@@ -91,6 +98,7 @@ export default function App() {
             }}
             onRemoveActivity={handleRemoveActivity}
             onNavigate={(tab) => setCurrentTab(tab)}
+            onOpenTemplateModal={() => setIsTemplateModalOpen(true)}
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
           />
@@ -126,6 +134,15 @@ export default function App() {
           onSaveAndStart={handleSaveSettings}
           isEditing={settings.isConfigured}
           onCancel={() => setIsWelcomeModalOpen(false)}
+        />
+      )}
+
+      {/* Modal Rápido de Plantilla Base (Config.xlsx) */}
+      {isTemplateModalOpen && (
+        <TemplateUploadModal
+          settings={settings}
+          onUpdateTemplate={handleUpdateTemplate}
+          onClose={() => setIsTemplateModalOpen(false)}
         />
       )}
 

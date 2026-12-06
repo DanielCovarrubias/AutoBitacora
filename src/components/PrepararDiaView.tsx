@@ -31,6 +31,7 @@ import {
   Plus,
   Layers,
   AlertTriangle,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 interface PrepararDiaViewProps {
@@ -39,6 +40,7 @@ interface PrepararDiaViewProps {
   onSetActivities: (activities: DailyActivity[]) => void;
   onRemoveActivity: (id: string) => void;
   onNavigate: (tab: TabType) => void;
+  onOpenTemplateModal?: () => void;
   selectedDate?: string;
   onSelectDate?: (date: string) => void;
 }
@@ -59,6 +61,7 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
   onSetActivities,
   onRemoveActivity,
   onNavigate,
+  onOpenTemplateModal,
   selectedDate: externalDate,
   onSelectDate: externalSetDate,
 }) => {
@@ -80,8 +83,8 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Vía 3: Pegado rápido / notas de bloc (colapsado por defecto para dar protagonismo al dropzone de archivos)
-  const [showQuickNotes, setShowQuickNotes] = useState<boolean>(false);
+  // Vía 3: Pegado rápido / notas de bloc (abierto por defecto para aprovechar el alto disponible junto a Vía 2)
+  const [showQuickNotes, setShowQuickNotes] = useState<boolean>(true);
   const [quickNotesText, setQuickNotesText] = useState<string>(
     '09:00 - 11:30 | Apoyo en pruebas QA para módulo de pagos cliente Progressa (INC-4029)\n' +
     '11:30 - 13:30 | Revisión y actualización de certificados SSL en nginx (INF-882)\n' +
@@ -358,20 +361,27 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           {/* Title & Info */}
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[11px] font-semibold text-blue-600">
-              <span className="uppercase tracking-wider">Ingesta Inteligente de Jornada</span>
-              <span className="text-slate-300">·</span>
-              <span className="text-slate-500 font-medium truncate">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <span className="font-semibold text-blue-600">Ingesta de Jornada</span>
+              <span className="text-slate-300" aria-hidden="true">·</span>
+              <span className="font-medium truncate">
                 Sesión de {settings.username || 'Ingeniero'}
               </span>
-              <span className="hidden sm:inline text-slate-300">·</span>
-              <span className="hidden sm:inline-flex items-center gap-1 text-slate-500 font-normal">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                Plantilla: <strong className="text-slate-700">{settings.templateFileName || 'Config.xlsx'}</strong>
-              </span>
+              <span className="hidden sm:inline text-slate-300" aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenTemplateModal ? onOpenTemplateModal() : onNavigate('ajustes')
+                }
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/90 text-emerald-800 font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                title="Haz clic para cargar o cambiar la plantilla Config.xlsx"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>Plantilla: {settings.templateFileName || 'Config.xlsx'}</span>
+              </button>
             </div>
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-              <span>Preparar Reporte del Día</span>
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 mt-0.5">
+              Preparar Reporte del Día
             </h1>
           </div>
 
@@ -448,28 +458,28 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
             </p>
           </div>
 
-          {/* Cuerpo Desplazable de Insumos (Permite scroll interno si hay muchos insumos sin romper la pantalla fija) */}
-          <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 py-2 pr-1">
-            {/* VÍA 1: Zoho Cliq */}
-            <div className="p-3 rounded-lg bg-slate-50/80 border border-slate-200/90 space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+          {/* Cuerpo Elástico de Insumos: Vía 1 compacta + Vía 2 y Vía 3 expandiéndose proporcionalmente sin vacíos */}
+          <div className="flex-1 min-h-0 flex flex-col gap-2.5 py-2.5 overflow-y-auto pr-0.5">
+            {/* VÍA 1: Zoho Cliq (Bloque compacto fijo) */}
+            <div className="shrink-0 p-2.5 rounded-lg bg-slate-50/80 border border-slate-200/90 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <div className="w-7 h-7 rounded-md bg-orange-100 text-orange-700 flex items-center justify-center font-bold text-xs shrink-0">
                     <MessageSquare className="w-3.5 h-3.5" />
                   </div>
-                  <div>
-                    <span className="text-xs font-semibold text-slate-900 block leading-tight">
+                  <div className="min-w-0">
+                    <span className="text-xs font-semibold text-slate-900 block leading-tight truncate">
                       Vía 1: Mensajes de Zoho Cliq
                     </span>
-                    <span className="text-[10px] text-slate-500">
+                    <span className="text-[11px] text-slate-500 block truncate">
                       Canales de soporte, llamadas y despliegues
                     </span>
                   </div>
                 </div>
 
                 {cliqSynced && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-100/90 px-2 py-0.5 rounded-full">
-                    <Check className="w-3 h-3" />
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 shrink-0">
+                    <Check className="w-3.5 h-3.5" />
                     Sincronizado
                   </span>
                 )}
@@ -479,7 +489,7 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                 type="button"
                 onClick={handleSyncCliq}
                 disabled={cliqLoading}
-                className="w-full py-1.5 px-2.5 rounded-lg border border-orange-200 bg-orange-50 hover:bg-orange-100 active:bg-orange-200/80 text-orange-800 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 shadow-2xs"
+                className="w-full py-1.5 px-3 rounded-lg border border-orange-200 bg-orange-50 hover:bg-orange-100 active:bg-orange-200/80 text-orange-800 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
               >
                 {cliqLoading ? (
                   <>
@@ -503,15 +513,15 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                   <div className="space-y-1 text-[11px] text-slate-600">
                     <div className="flex items-center justify-between text-slate-700 font-medium">
                       <span>#soporte-qa [09:10 - 10:45]</span>
-                      <span className="text-emerald-700 font-semibold font-mono text-[10px]">INC-4029 · 01:35:00</span>
+                      <span className="text-emerald-700 font-semibold font-mono tabular-nums text-[10px]">INC-4029 · 01:35:00</span>
                     </div>
                     <div className="flex items-center justify-between text-slate-700 font-medium">
                       <span>#release-prod [11:00 - 13:38]</span>
-                      <span className="text-emerald-700 font-semibold font-mono text-[10px]">DEV-1184 · 02:38:00</span>
+                      <span className="text-emerald-700 font-semibold font-mono tabular-nums text-[10px]">DEV-1184 · 02:38:00</span>
                     </div>
                     <div className="flex items-center justify-between text-slate-700 font-medium">
                       <span>#daily-standup [16:30 - 17:00]</span>
-                      <span className="text-slate-500 font-mono text-[10px]">00:30:00</span>
+                      <span className="text-slate-500 font-mono tabular-nums text-[10px]">00:30:00</span>
                     </div>
                   </div>
 
@@ -520,7 +530,7 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                     type="button"
                     onClick={() => processAndAppendActivities('cliq', 'conversaciones de Zoho Cliq')}
                     disabled={analyzingSource !== null}
-                    className="w-full py-1.5 px-2.5 rounded-lg border border-orange-300 bg-orange-100 hover:bg-orange-200 active:bg-orange-300/80 text-orange-900 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
+                    className="w-full py-1.5 px-2.5 rounded-lg border border-orange-300 bg-orange-100 hover:bg-orange-200 active:bg-orange-300/80 text-orange-900 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     {analyzingSource === 'cliq' ? (
                       <>
@@ -538,25 +548,20 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
               )}
             </div>
 
-            {/* VÍA 2: Archivos o Capturas del Día (ZONA PRINCIPAL Y JERARQUIZADA) */}
-            <div className="p-3 sm:p-3.5 rounded-xl bg-gradient-to-b from-blue-50/50 to-slate-50/80 border-2 border-blue-200/90 shadow-2xs space-y-2.5">
+            {/* VÍA 2: Archivos o Capturas del Día (Expansión flexible proporcional) */}
+            <div className="flex-[1.15] min-h-[190px] flex flex-col p-3 rounded-xl bg-gradient-to-b from-blue-50/50 to-slate-50/80 border border-blue-200/90 space-y-2">
               {/* Header de Vía 2 */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
+              <div className="flex items-center justify-between shrink-0 gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
                     <FileUp className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-slate-900 block leading-tight">
-                        Vía 2: Archivos o Capturas del Día
-                      </span>
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 text-blue-800 uppercase tracking-wide">
-                        Principal
-                      </span>
-                    </div>
-                    <span className="text-[10px] text-slate-500">
-                      Documentos técnicos, bitácoras o minutas
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-slate-900 block leading-tight truncate">
+                      Vía 2: Archivos o Capturas del Día
+                    </span>
+                    <span className="text-[11px] text-slate-500 block truncate">
+                      Canal principal · Documentos, minutas o capturas
                     </span>
                   </div>
                 </div>
@@ -564,10 +569,9 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                 <button
                   type="button"
                   onClick={handleLoadSampleFile}
-                  className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold hover:underline cursor-pointer flex items-center gap-1"
+                  className="text-xs text-blue-600 hover:text-blue-800 font-semibold hover:underline cursor-pointer shrink-0 whitespace-nowrap"
                 >
-                  <Sparkles className="w-3 h-3 text-blue-500" />
-                  <span>Cargar ejemplo</span>
+                  Cargar ejemplo
                 </button>
               </div>
 
@@ -580,7 +584,7 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                 className="hidden"
               />
 
-              {/* Dropzone AMPLIO Y ERGONÓMICO */}
+              {/* Dropzone ELÁSTICO, AMPLIO Y ERGONÓMICO */}
               <div
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -596,15 +600,15 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                   handleFileUpload(e.dataTransfer.files);
                 }}
                 onClick={() => fileInputRef.current?.click()}
-                className={`group border-2 border-dashed rounded-xl py-5 px-4 text-center cursor-pointer transition-all duration-200 select-none ${
+                className={`group flex-1 min-h-[108px] flex flex-col items-center justify-center border-2 border-dashed rounded-xl py-4 px-4 text-center cursor-pointer transition-all duration-200 select-none ${
                   isDragging
                     ? 'border-blue-600 bg-blue-100/80 ring-4 ring-blue-500/20 scale-[1.01] shadow-md'
-                    : 'border-blue-300/80 hover:border-blue-500 bg-white hover:bg-blue-50/40 shadow-2xs'
+                    : 'border-blue-300/90 hover:border-blue-500 bg-white hover:bg-blue-50/40'
                 }`}
               >
-                {/* Icono central prominente con feedback al arrastrar */}
+                {/* Icono central prominente */}
                 <div
-                  className={`w-11 h-11 rounded-2xl mx-auto flex items-center justify-center transition-all duration-200 mb-2 shadow-2xs ${
+                  className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all duration-200 mb-2 ${
                     isDragging
                       ? 'bg-blue-600 text-white scale-110'
                       : 'bg-blue-50 text-blue-600 group-hover:bg-blue-100 group-hover:scale-105'
@@ -613,10 +617,10 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                   <FileUp className="w-5 h-5 stroke-[2.2]" />
                 </div>
 
-                {/* Llamado a la acción con jerarquía tipográfica */}
+                {/* Llamado a la acción */}
                 <p className="text-xs font-semibold text-slate-800 group-hover:text-blue-700 transition-colors">
                   {isDragging ? (
-                    <span className="text-blue-700 font-bold">¡Suelta los archivos aquí para cargarlos!</span>
+                    <span className="text-blue-700 font-bold">Suelta los archivos aquí para cargarlos</span>
                   ) : (
                     <span>
                       Arrastra y suelta tus archivos aquí{' '}
@@ -625,33 +629,22 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                   )}
                 </p>
 
-                {/* Indicación de formatos admitidos */}
-                <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2 text-[10px] text-slate-500">
-                  <span className="px-1.5 py-0.5 rounded bg-slate-100 font-medium text-slate-600">
-                    Word (.docx)
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-slate-100 font-medium text-slate-600">
-                    PDF
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-slate-100 font-medium text-slate-600">
-                    Imágenes (.png, .jpg)
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-slate-100 font-medium text-slate-600">
-                    Texto (.txt, .md)
-                  </span>
-                </div>
+                {/* Formatos admitidos como metadata limpia */}
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Word (.docx) · PDF · Imágenes (.png, .jpg) · Texto (.txt, .md)
+                </p>
               </div>
 
               {/* Lista de archivos subidos */}
               {uploadedFiles.length > 0 && (
-                <div className="space-y-1.5 pt-0.5 max-h-32 overflow-y-auto pr-0.5">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 px-0.5">
-                    <span>Archivos listos para análisis ({uploadedFiles.length}):</span>
+                <div className="shrink-0 space-y-1 max-h-24 overflow-y-auto pr-0.5">
+                  <div className="text-[11px] font-semibold text-slate-700 px-0.5">
+                    Archivos listos ({uploadedFiles.length}):
                   </div>
                   {uploadedFiles.map((f) => (
                     <div
                       key={f.id}
-                      className="flex items-center justify-between gap-2 p-1.5 bg-white rounded-lg border border-slate-200 text-xs shadow-2xs hover:border-slate-300 transition-colors"
+                      className="flex items-center justify-between gap-2 p-1.5 bg-white rounded-lg border border-slate-200 text-xs hover:border-slate-300 transition-colors"
                     >
                       <div className="flex items-center gap-1.5 truncate">
                         {f.type === 'pdf' ? (
@@ -666,7 +659,7 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                         <span className="font-medium text-slate-800 text-[11px] truncate" title={f.name}>
                           {f.name}
                         </span>
-                        <span className="text-[10px] text-slate-400 shrink-0">
+                        <span className="text-[10px] text-slate-400 shrink-0 tabular-nums">
                           ({formatFileSize(f.size)})
                         </span>
                       </div>
@@ -683,13 +676,13 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                 </div>
               )}
 
-              {/* BOTÓN DEDICADO DE ACCIÓN VÍA 2: Analizar archivos adjuntos */}
-              <div>
+              {/* BOTÓN DEDICADO DE ACCIÓN VÍA 2 */}
+              <div className="shrink-0">
                 <button
                   type="button"
                   onClick={() => processAndAppendActivities('files', 'archivos adjuntos')}
                   disabled={uploadedFiles.length === 0 || analyzingSource !== null}
-                  className="w-full py-2 px-3 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 active:bg-blue-200/80 text-blue-800 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+                  className="w-full py-2 px-3 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 active:bg-blue-200/80 text-blue-800 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {analyzingSource === 'files' ? (
                     <>
@@ -706,27 +699,31 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
               </div>
             </div>
 
-            {/* VÍA 3: Pegado rápido / notas de bloc */}
-            <div className="border border-slate-200/90 rounded-lg overflow-hidden bg-slate-50/60">
+            {/* VÍA 3: Pegado rápido / notas de bloc (Expansión flexible cuando está abierto; colapsable) */}
+            <div
+              className={`border border-slate-200/90 rounded-xl overflow-hidden bg-slate-50/60 flex flex-col ${
+                showQuickNotes ? 'flex-1 min-h-[160px]' : 'shrink-0'
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => setShowQuickNotes(!showQuickNotes)}
-                className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-slate-100/70 transition-colors cursor-pointer"
+                className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-slate-100/70 transition-colors cursor-pointer shrink-0"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <div className="w-7 h-7 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0">
                     <FileText className="w-3.5 h-3.5" />
                   </div>
-                  <div>
-                    <span className="text-xs font-semibold text-slate-900 block leading-tight">
+                  <div className="min-w-0">
+                    <span className="text-xs font-semibold text-slate-900 block leading-tight truncate">
                       Vía 3: Notas rápidas / Texto libre
                     </span>
-                    <span className="text-[10px] text-slate-500">
+                    <span className="text-[11px] text-slate-500 block truncate">
                       Pega o escribe apuntes del bloc, horas o tareas
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1 text-[11px] text-slate-500 font-medium">
+                <div className="flex items-center gap-1 text-xs text-slate-500 font-medium shrink-0 ml-2">
                   <span>{showQuickNotes ? 'Ocultar' : 'Ver editor'}</span>
                   {showQuickNotes ? (
                     <ChevronUp className="w-3.5 h-3.5" />
@@ -737,24 +734,20 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
               </button>
 
               {showQuickNotes && (
-                <div className="p-3 pt-1 bg-white border-t border-slate-200 space-y-2">
-                  <p className="text-[10px] text-slate-500">
-                    Escribe libremente con duraciones, horas o tickets:
-                  </p>
+                <div className="flex-1 min-h-0 flex flex-col gap-2 p-3 pt-2 bg-white border-t border-slate-200">
                   <textarea
-                    rows={3}
                     value={quickNotesText}
                     onChange={(e) => setQuickNotesText(e.target.value)}
                     placeholder="ej. 9:00 a 11:30 soporte a errores en staging con ticket INC-4029, 14:00 liberación en pre-prod..."
-                    className="w-full p-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 resize-none font-mono leading-relaxed"
+                    className="flex-1 min-h-[68px] w-full p-2.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 resize-none font-mono leading-relaxed"
                   />
 
-                  {/* BOTÓN DEDICADO DE ACCIÓN VÍA 3: Analizar notas de texto */}
+                  {/* BOTÓN DEDICADO DE ACCIÓN VÍA 3 */}
                   <button
                     type="button"
                     onClick={() => processAndAppendActivities('text', 'notas de texto')}
                     disabled={!quickNotesText.trim() || analyzingSource !== null}
-                    className="w-full py-1.5 px-2.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 active:bg-indigo-200/80 text-indigo-800 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+                    className="shrink-0 w-full py-2 px-3 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 active:bg-indigo-200/80 text-indigo-800 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {analyzingSource === 'text' ? (
                       <>
@@ -774,7 +767,7 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
           </div>
 
           {/* BOTÓN GLOBAL INFERIOR ANCLADO: Analizar todos los insumos */}
-          <div className="pt-2.5 border-t border-slate-100 space-y-2 mt-auto shrink-0">
+          <div className="pt-2.5 border-t border-slate-100 space-y-2 shrink-0">
             <button
               type="button"
               onClick={() => processAndAppendActivities('all', 'todos los insumos')}
