@@ -1,0 +1,6 @@
+{
+  "name": "AutoBitácora",
+  "description": "Herramienta corporativa para que ingenieros de soporte y desarrollo preparen su reporte diario de actividades de forma rápida y sin complicaciones.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
