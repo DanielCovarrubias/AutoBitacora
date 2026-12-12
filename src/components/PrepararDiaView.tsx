@@ -7,6 +7,8 @@ import {
   getActivityTimeHHMMSS,
   extractCatalogsFromWorkbook,
 } from '../utils/excelInjection';
+import { extractTextFromPdfFile } from '../utils/pdfExtractor';
+import { extractTextFromImageBase64 } from '../utils/imageOcr';
 import {
   Calendar,
   Clock,
@@ -52,6 +54,7 @@ interface UploadedFileItem {
   type: string;
   mimeType?: string;
   content?: string;
+  extractedText?: string;
   isBase64?: boolean;
 }
 
@@ -96,8 +99,9 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
   const [showQuickNotes, setShowQuickNotes] = useState<boolean>(true);
   const [quickNotesText, setQuickNotesText] = useState<string>('');
 
-  // Estado del proceso de análisis IA independiente
+  // Estado del proceso de análisis IA independiente y OCR de imágenes
   const [analyzingSource, setAnalyzingSource] = useState<string | null>(null);
+  const [ocrStatusMessage, setOcrStatusMessage] = useState<string | null>(null);
   const [analysisSuccessNotice, setAnalysisSuccessNotice] = useState<string | null>(null);
 
   // Cálculo estricto de tiempo en segundos (meta: 08:00:00 exactas)
@@ -135,13 +139,32 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
     }, 600);
   };
 
-  // Vía 2 Handlers: Archivos con lectura de contenido real
+  // Vía 2 Handlers: Archivos con lectura de contenido real y deduplicación exacta (nombre + tamaño)
   const handleFileUpload = (files: FileList | null) => {
     if (!files || files.length === 0) return;
 
+    const existingKeys = new Set(uploadedFiles.map((item) => `${item.name}::${item.size}`));
+    const filesToProcess: File[] = [];
+    const duplicateNames: string[] = [];
+
     Array.from(files).forEach((f) => {
+      const key = `${f.name}::${f.size}`;
+      if (existingKeys.has(key)) {
+        duplicateNames.push(f.name);
+      } else {
+        existingKeys.add(key);
+        filesToProcess.push(f);
+      }
+    });
+
+    // Liberar el input file nativo para permitir volver a seleccionar el mismo archivo si se elimina luego
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+
+    filesToProcess.forEach((f) => {
       const isImg = !!f.name.match(/\.(png|jpg|jpeg)$/i);
-      const isPdf = f.name.endsWith('.pdf');
+      const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
       const isDoc = !!f.name.match(/\.(docx?)$/i);
       const fileType = isPdf ? 'pdf' : isImg ? 'image' : isDoc ? 'document' : 'text';
 
@@ -149,7 +172,7 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
 
       if (isImg || isPdf || isDoc) {
         // Lector binario / DataURL para imágenes, PDFs y documentos comprimidos (.docx / .doc)
-        reader.onload = (e) => {
+        reader.onload = async (e) => {
           const res = e.target?.result;
           let b64 = '';
           if (typeof res === 'string') {
@@ -161,6 +184,12 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
             ? 'application/pdf'
             : f.type || 'image/png';
 
+          // Para archivos PDF, extraer texto real seleccionable de todas las páginas antes de enviar al analizador
+          let extractedText = '';
+          if (isPdf) {
+            extractedText = await extractTextFromPdfFile(f);
+          }
+
           const newItem: UploadedFileItem = {
             id: `file-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
             name: f.name,
@@ -168,9 +197,14 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
             type: fileType,
             mimeType,
             content: b64,
+            extractedText: extractedText || undefined,
             isBase64: true,
           };
-          setUploadedFiles((prev) => [...prev, newItem]);
+          setUploadedFiles((prev) =>
+            prev.some((p) => p.name === newItem.name && p.size === newItem.size)
+              ? prev
+              : [...prev, newItem]
+          );
         };
         reader.readAsDataURL(f);
       } else {
@@ -186,17 +220,44 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
             content: textContent,
             isBase64: false,
           };
-          setUploadedFiles((prev) => [...prev, newItem]);
+          setUploadedFiles((prev) =>
+            prev.some((p) => p.name === newItem.name && p.size === newItem.size)
+              ? prev
+              : [...prev, newItem]
+          );
         };
         reader.readAsText(f);
       }
     });
 
-    triggerToast(`${files.length} archivo(s) cargado(s) para análisis.`);
+    if (filesToProcess.length === 0 && duplicateNames.length > 0) {
+      if (duplicateNames.length === 1) {
+        triggerToast(`El archivo '${duplicateNames[0]}' ya se encuentra en la lista para analizar.`);
+      } else {
+        triggerToast(
+          `El archivo '${duplicateNames[0]}' y ${duplicateNames.length - 1} archivo(s) más ya se encuentran en la lista para analizar.`
+        );
+      }
+    } else if (filesToProcess.length > 0 && duplicateNames.length > 0) {
+      if (duplicateNames.length === 1) {
+        triggerToast(
+          `${filesToProcess.length} archivo(s) cargado(s). El archivo '${duplicateNames[0]}' ya se encuentra en la lista para analizar.`
+        );
+      } else {
+        triggerToast(
+          `${filesToProcess.length} archivo(s) cargado(s). Se omitieron ${duplicateNames.length} archivo(s) que ya estaban en la lista.`
+        );
+      }
+    } else if (filesToProcess.length > 0) {
+      triggerToast(`${filesToProcess.length} archivo(s) cargado(s) para análisis.`);
+    }
   };
 
   const handleRemoveFile = (id: string) => {
     setUploadedFiles((prev) => prev.filter((f) => f.id !== id));
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   const handleLoadSampleFile = () => {
@@ -210,16 +271,26 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
       'PASE A PRODUCCIÓN:\n' +
       '[14:00] Se dio visto bueno al pase de versión en cliente NEXOPAGO';
 
+    const sampleName = 'hilos_soporte_18oct.txt';
+    const sampleSize = sampleContent.length;
+
+    if (uploadedFiles.some((item) => item.name === sampleName && item.size === sampleSize)) {
+      triggerToast(`El archivo '${sampleName}' ya se encuentra en la lista para analizar.`);
+      return;
+    }
+
     const sample: UploadedFileItem = {
       id: `file-${Date.now()}`,
-      name: 'hilos_soporte_18oct.txt',
-      size: sampleContent.length,
+      name: sampleName,
+      size: sampleSize,
       type: 'text',
       mimeType: 'text/plain',
       content: sampleContent,
       isBase64: false,
     };
-    setUploadedFiles((prev) => [...prev, sample]);
+    setUploadedFiles((prev) =>
+      prev.some((p) => p.name === sample.name && p.size === sample.size) ? prev : [...prev, sample]
+    );
     triggerToast('Archivo con hilos cronológicos y tiempos reales cargado.');
   };
 
@@ -239,53 +310,109 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
     sourceDisplayName: string
   ) => {
     setAnalyzingSource(sourceType);
+    setOcrStatusMessage(null);
     setAnalysisSuccessNotice(null);
 
     try {
       const catalogs = extractCatalogsFromWorkbook(settings);
-      const payload = {
-        sourceType,
-        textNotes: quickNotesText,
-        files: uploadedFiles,
-        cliqMessages: cliqSynced
-          ? [
-              {
-                channel: '#soporte-qa',
-                text:
-                  '[09:10] Líder: Por favor apoyar en pruebas integrales QA módulo de pagos (INC-4029)\n' +
-                  '[09:40] QA: Verificando ambiente Staging y resolución de incidencias en autenticación\n' +
-                  '[10:45] Ingeniero: Pruebas de regresión concluidas y validadas en Staging',
-              },
-              {
-                channel: '#release-prod',
-                text:
-                  '[11:00] QA: Se solicita pase de hotfix DEV-1184 para módulo de transferencias\n' +
-                  '[11:35] DevOps: Revisando ramas y conciliando logs en pre-producción\n' +
-                  '[13:38] Enrique: Ya quedó integrado y desplegado en producción con logs conciliados',
-              },
-              {
-                channel: '#daily-standup',
-                text:
-                  '[16:30] Standup de sincronización técnica diaria con el equipo\n' +
-                  '[17:00] Fin de llamada y alineación de entregables',
-              },
-            ]
-          : [],
-        catalogs,
+      const cliqPayload = cliqSynced
+        ? [
+            {
+              channel: '#soporte-qa',
+              text:
+                '[09:10] Líder: Por favor apoyar en pruebas integrales QA módulo de pagos (INC-4029)\n' +
+                '[09:40] QA: Verificando ambiente Staging y resolución de incidencias en autenticación\n' +
+                '[10:45] Ingeniero: Pruebas de regresión concluidas y validadas en Staging',
+            },
+            {
+              channel: '#release-prod',
+              text:
+                '[11:00] QA: Se solicita pase de hotfix DEV-1184 para módulo de transferencias\n' +
+                '[11:35] DevOps: Revisando ramas y conciliando logs en pre-producción\n' +
+                '[13:38] Enrique: Ya quedó integrado y desplegado en producción con logs conciliados',
+            },
+            {
+              channel: '#daily-standup',
+              text:
+                '[16:30] Standup de sincronización técnica diaria con el equipo\n' +
+                '[17:00] Fin de llamada y alineación de entregables',
+            },
+          ]
+        : [];
+
+      const sendAnalyzeRequest = async (
+        filesToSend: UploadedFileItem[],
+        clientSupportsOcr: boolean,
+        skipGemini = false
+      ) => {
+        const res = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sourceType,
+            textNotes: quickNotesText,
+            files: filesToSend,
+            cliqMessages: cliqPayload,
+            catalogs,
+            clientSupportsOcr,
+            skipGemini,
+          }),
+        });
+
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          throw new Error(errJson.error || 'Error en el servidor al analizar');
+        }
+        return res.json();
       };
 
-      const res = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      const hasPendingImages =
+        (sourceType === 'files' || sourceType === 'all') &&
+        uploadedFiles.some(
+          (f) =>
+            (f.type === 'image' || /\.(png|jpg|jpeg)$/i.test(f.name)) &&
+            f.isBase64 &&
+            f.content &&
+            !f.extractedText?.trim()
+        );
 
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || 'Error en el servidor al analizar');
+      let data = await sendAnalyzeRequest(uploadedFiles, hasPendingImages, false);
+
+      // Si el servidor opera en modo de respaldo local (sin API Key o fallo de Gemini),
+      // ejecutar OCR en el navegador (Tesseract.js spa+eng) manteniendo el indicador activo
+      if (data?.needsClientOcr && hasPendingImages) {
+        setOcrStatusMessage('Extrayendo texto de imagen...');
+        const enrichedFiles: UploadedFileItem[] = [];
+
+        for (const f of uploadedFiles) {
+          const isImgFile = f.type === 'image' || /\.(png|jpg|jpeg)$/i.test(f.name);
+          if (isImgFile && f.isBase64 && f.content && !f.extractedText?.trim()) {
+            const ocrText = await extractTextFromImageBase64(
+              f.content,
+              f.mimeType || 'image/png',
+              (pct) => {
+                setOcrStatusMessage(
+                  pct > 0 && pct < 100
+                    ? `Extrayendo texto de imagen... (${pct}%)`
+                    : 'Extrayendo texto de imagen...'
+                );
+              }
+            );
+            enrichedFiles.push({
+              ...f,
+              extractedText: ocrText || undefined,
+            });
+          } else {
+            enrichedFiles.push(f);
+          }
+        }
+
+        // Persistir texto OCR en el estado local para no repetir lectura si se vuelve a analizar
+        setUploadedFiles(enrichedFiles);
+        setOcrStatusMessage('Extrayendo texto de imagen...');
+        data = await sendAnalyzeRequest(enrichedFiles, false, true);
       }
 
-      const data = await res.json();
       const newItems: DailyActivity[] = data.activities || [];
 
       if (newItems.length === 0) {
@@ -298,7 +425,16 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
       const updated = [...activities, ...newItems];
       onSetActivities(updated);
 
-      if (wasAlreadyMet) {
+      // Limpieza automática de la bandeja "Archivos listos" (Vía 2) únicamente tras análisis exitoso
+      const processedVia2Files =
+        (sourceType === 'files' || sourceType === 'all') && uploadedFiles.length > 0;
+      if (processedVia2Files) {
+        setUploadedFiles([]);
+        if (fileInputRef.current) {
+          fileInputRef.current.value = '';
+        }
+        triggerToast('Archivos procesados y agregados a la bitácora.');
+      } else if (wasAlreadyMet) {
         triggerToast(`La jornada ya estaba cubierta (08:00:00). Se agregaron +${newItems.length} actividad(es) al final.`);
       } else {
         triggerToast(`+${newItems.length} actividad(es) agregada(s) incrementalmente desde ${sourceDisplayName}.`);
@@ -315,6 +451,7 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
       triggerToast(err.message || 'Error al procesar insumos');
     } finally {
       setAnalyzingSource(null);
+      setOcrStatusMessage(null);
     }
   };
 
@@ -589,7 +726,10 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
               <input
                 type="file"
                 ref={fileInputRef}
-                onChange={(e) => handleFileUpload(e.target.files)}
+                onChange={(e) => {
+                  handleFileUpload(e.target.files);
+                  e.target.value = '';
+                }}
                 accept=".docx,.doc,.txt,.pdf,.md,.png,.jpg,.jpeg,.log,.csv"
                 multiple
                 className="hidden"
@@ -698,7 +838,7 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                   {analyzingSource === 'files' ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-700" />
-                      <span>Analizando contenido de archivos...</span>
+                      <span>{ocrStatusMessage || 'Analizando contenido de archivos...'}</span>
                     </>
                   ) : (
                     <>
@@ -811,7 +951,7 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
               {analyzingSource === 'all' ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Analizando todos los insumos...</span>
+                  <span>{ocrStatusMessage || 'Analizando todos los insumos...'}</span>
                 </>
               ) : (
                 <>
@@ -887,6 +1027,12 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
 
           {/* Listado de Actividades Generadas - ÚNICO COMPONENTE CON SCROLL VERTICAL */}
           <div className="flex-1 min-h-0 overflow-y-auto py-2 pr-1 space-y-2">
+            {ocrStatusMessage && (
+              <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold animate-in fade-in duration-200">
+                <RefreshCw className="w-4 h-4 animate-spin text-blue-600 shrink-0" />
+                <span>{ocrStatusMessage}</span>
+              </div>
+            )}
             {activities.length === 0 ? (
               <div className="h-full min-h-[180px] flex flex-col items-center justify-center text-center text-slate-500 space-y-2.5 py-6">
                 <div className="w-12 h-12 mx-auto rounded-full bg-blue-50 flex items-center justify-center text-blue-600 shadow-2xs">
