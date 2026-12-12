@@ -263,8 +263,6 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
     // Buscar si existe una actividad de cierre o documentación para expandirla
     const existingClosingIndex = activities.findIndex(
       (a) =>
-        a.category === 'FAB-SINCRONIZACION Y CIERRE' ||
-        a.category === 'Documentación' ||
         a.description.toLowerCase().includes('cierre') ||
         a.project.toLowerCase().includes('cierre')
     );
@@ -491,7 +489,7 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
               <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
             </div>
             <div className="text-sm font-bold text-slate-900">
-              Usuario: <span className="font-mono">{settings.username || 'dcovarrubias'}</span>
+              Usuario: <span className="font-mono">{settings.username || 'Sin configurar'}</span>
             </div>
             <p className="mt-2 text-xs text-slate-500">
               Modo segundo plano: <strong>{settings.headlessBrowser ? 'SÍ' : 'NO'}</strong> · URL SAFI configurada.

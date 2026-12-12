@@ -203,6 +203,98 @@ export interface TemplateCatalogs {
   tasks: string[];
 }
 
+export const DEFAULT_TASKS_CATALOG: string[] = [
+  'SELECCIONAR',
+  'FAB-ACTIVIDAD EXPRESS',
+  'FAB-CAPACITACIONES E INDUCCION',
+  'FAB-HOJA DE LIBERACION',
+  'FAB-INFRAESTRUCTURA',
+  'FAB-INTEGRACION DE RAMA',
+  'FAB-INVESTIGACION DE UN TEMA',
+  'FAB-LIBERACION QA',
+  'FAB-LLAMADAS/SESIONES CON CLIENTES',
+  'FAB-PLANEACION',
+  'FAB-PRUEBAS INTEGRALES',
+  'FAB-PRUEBAS QA',
+  'FAB-SESION CON OTRAS AREAS',
+  'FAB-SESION DE SCRUM',
+  'FAB-SIN ACTIVIDAD',
+  'FAB-TRASLADOS POR VISTAS CON CLIENTES',
+  'OTRO',
+  'PERMISO DE AUSENCIA',
+  'SIN TIPO DE TAREA',
+];
+
+export const DEFAULT_ANONYMIZED_CLIENTS: string[] = [
+  'Alborada Finanzas',
+  'Aldea Crediticia',
+  'Altiplano Pagos Digitales SA de CV',
+  'IMPULSO Y DESARROLLO',
+  'RESPALDA TU PATRIMONIO',
+  'FINAMEXICO SUR',
+  'BVA',
+  'PROSPERAR',
+  'VALORA SAPI DE CV',
+  'NOVA MOVES',
+  'NEXOPAGO',
+  'CAJA AVANZA SA DE CV SFP',
+  'CRECE',
+  'CAPITAL 360 SA DE CV',
+  'ENLACE NEGOCIOS SACV SOFOM ENR',
+  'FORJAR PROSPERIDAD',
+  'PAYLINK DE MÉXICO S.A.P.I DE C.V',
+  'IMPULSAR MICROFINANCIERA ANDINA',
+  'CREDIPLUS, S.A. DE C.V., SFP',
+  'AVANZA-M',
+  'FINEX',
+  'AURELIA SA DE CV SOFOM ENR FINANCIERA SOLARIS',
+  'CAPITAL SOLUTIONS PRIME',
+  'FINANCIERA ALIADA',
+  'Financiera del Pacífico',
+  'FINANCIERA MONTEALTO SOFOM ENR',
+  'FINANCIERA VALLE VERDE',
+  'FINANCIERA AZTECA SUR',
+  'Finnovar',
+  'Fundación Horizonte',
+  'MR CREDIFACIL',
+  'LIMA CAPITAL SAPI DE CV',
+  'Redline',
+  'PRISMA FINANCIERO',
+  'CROWDFIN',
+  'NUEVA ALTERNATIVA MÉXICO',
+  'ENERGAS',
+  'OPERADORA INTEGRAL KORA',
+  'SOLUCIONES FINANCIERAS PARA TU EMPRESA S.A. DE C.V. SOFOM E.N.R.',
+  'PAGOÁGIL (ZN NETWORKS S.A DE C.V.)',
+  'CREDIVIDA, S.A. DE C.V., SOFOM, E.N.R.',
+  'NORTEFINANCIERA, S.A. DE C.V., SOFOM, E.N.R.',
+  'IRONTECH',
+  'FINACIMEX',
+  'CUIDA TUS FINANZAS',
+  'SAN MIGUEL DEL BAJÍO A.C.',
+  'SERVICIOS ADMINISTRATIVOS VORTEX',
+  'SIN CLIENTE',
+  'ESTRATEGIAS PARA CRECER S A S',
+  'CIMA FINANCIERA',
+  'CORONA DEL SUR',
+  'QUARTUS',
+  'VLR',
+  'KMF BUSINESS',
+  'TODOS',
+  'MERIDIANO DIGITAL',
+  'CUMBRE REAL',
+  'CUMBRE REAL AHORRO SEGURO',
+  'ALIANZASA',
+  'RUMBO A LA META',
+  'RUMBO A LA COOP',
+  'AURA SERVICIOS PATRIMONIALES, S.A. DE C.V.',
+  'ORIZABA',
+  'ZELTA',
+  'Punto a la Izquierda',
+];
+
+const DEFAULT_SAFI_URL = 'http://portal.corporativo.local/entradaAplicacion.htm';
+
 /**
  * Normalizes text for robust semantic matching (removes accents, special symbols, trims)
  */
@@ -537,9 +629,14 @@ export function inspectSheetVariables(sheet: XLSX.WorkSheet): DetectedVariable[]
             norm === 'CAMPOS' ||
             norm === 'CAMPO CONFIGURACION');
 
+        const isSectionBanner =
+          (norm.includes('PROTOTITPO') || norm.includes('PROTOTIPO')) &&
+          !norm.includes('INPUT') &&
+          !norm.includes('SELECT');
+
         // La fila 0 es siempre el encabezado de variables e iteración (B1 = Iteración N),
         // por lo que nunca debe ser tratada como variable de datos de actividad.
-        if (!isHeaderRow && r > 0) {
+        if (!isHeaderRow && !isSectionBanner && r > 0) {
           const concept = classifySemanticKey(rawKey);
           detected.push({
             rowIndex: r,
@@ -623,29 +720,13 @@ export function extractCatalogsFromWorkbook(
     wb = createDefaultConfigWorkbook(settings);
   }
 
-  // Fallbacks de seguridad si el archivo aún no tiene hojas
+  // Fallbacks de seguridad basados en los catálogos corporativos anonimizados
   const defaultClients = [
     'SIN CLIENTE',
-    'Progressa',
-    'Banco Unión',
-    'Retail Payments',
-    'Financiera Central',
-    'Operaciones Internas',
-    'Célula DevOps / QA',
-    'Soporte Corporativo',
+    ...DEFAULT_ANONYMIZED_CLIENTS.filter((c) => normalizeKey(c) !== 'SIN CLIENTE'),
   ];
 
-  const defaultTasks = [
-    'SELECCIONAR',
-    'FAB-PRUEBAS QA',
-    'FAB-INTEGRACION DE RAMA',
-    'FAB-LIBERACION QA',
-    'FAB-ACTIVIDAD EXPRESS',
-    'FAB-SOPORTE A PRODUCCION',
-    'FAB-REVISION DE CERTIFICADOS',
-    'FAB-SINCRONIZACION Y CIERRE',
-    'OTRO',
-  ];
+  const defaultTasks = [...DEFAULT_TASKS_CATALOG];
 
   /**
    * Helper to extract values from Columna B (index 1) of a worksheet,
@@ -761,77 +842,70 @@ export function createDefaultConfigWorkbook(
 ): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
 
-  // 1. Sheet: LISTA TAREAS (Catálogo dinámico con opciones en Columna B)
-  const tareasData = [
-    ['CODIGO', 'Lista de Actividades a realizar (Copiar y pegar en actividad)'],
-    ['00', 'SELECCIONAR'],
-    ['01', 'FAB-PRUEBAS QA'],
-    ['02', 'FAB-INTEGRACION DE RAMA'],
-    ['03', 'FAB-LIBERACION QA'],
-    ['04', 'FAB-ACTIVIDAD EXPRESS'],
-    ['05', 'FAB-SOPORTE A PRODUCCION'],
-    ['06', 'FAB-REVISION DE CERTIFICADOS'],
-    ['07', 'FAB-SINCRONIZACION Y CIERRE'],
-    ['99', 'OTRO'],
-  ];
-  const wsTareas = XLSX.utils.aoa_to_sheet(tareasData);
-  wsTareas['!cols'] = [{ wch: 15 }, { wch: 45 }];
+  // 1. Hoja: LISTA TAREAS
+  //    B2 = "Lista de Actividades a realizar"
+  //    C3 = "Copiar y pegar cliente por si no aparece en la lista"
+  //    B4:B22 = 19 tipos de tarea oficiales
+  const wsTareas: XLSX.WorkSheet = {};
+  setCell(wsTareas, 1, 1, 'Lista de Actividades a realizar'); // B2
+  setCell(wsTareas, 2, 2, 'Copiar y pegar cliente por si no aparece en la lista'); // C3
+  DEFAULT_TASKS_CATALOG.forEach((task, idx) => {
+    setCell(wsTareas, 3 + idx, 1, task); // B4:B22
+  });
+  wsTareas['!cols'] = [{ wch: 6 }, { wch: 42 }, { wch: 52 }];
   XLSX.utils.book_append_sheet(wb, wsTareas, 'LISTA TAREAS');
 
-  // 2. Sheet: Listas de Nombres (Catálogo dinámico de Clientes con nombres en Columna B)
-  const nombresData = [
-    ['CODIGO', 'Listas de Nombres Clientes (Copiar y pegar en actividad)'],
-    ['00', 'SIN CLIENTE'],
-    ['01', 'Progressa'],
-    ['02', 'Banco Unión'],
-    ['03', 'Retail Payments'],
-    ['04', 'Financiera Central'],
-    ['05', 'Operaciones Internas'],
-    ['06', 'Célula DevOps / QA'],
-    ['07', 'Soporte Corporativo'],
-  ];
-  const wsNombres = XLSX.utils.aoa_to_sheet(nombresData);
-  wsNombres['!cols'] = [{ wch: 15 }, { wch: 40 }];
+  // 2. Hoja: Listas de Nombres
+  //    B2 = "Listas de Nombres Clientes"
+  //    C3 = "Copiar y pegar cliente por si no aparece en la lista"
+  //    B5:B69 = 65 clientes anonimizados ("SIN CLIENTE" en B52, "TODOS" en B59)
+  const wsNombres: XLSX.WorkSheet = {};
+  setCell(wsNombres, 1, 1, 'Listas de Nombres Clientes'); // B2
+  setCell(wsNombres, 2, 2, 'Copiar y pegar cliente por si no aparece en la lista'); // C3
+  DEFAULT_ANONYMIZED_CLIENTS.forEach((client, idx) => {
+    setCell(wsNombres, 4 + idx, 1, client); // B5:B69
+  });
+  wsNombres['!cols'] = [{ wch: 6 }, { wch: 64 }, { wch: 52 }];
   XLSX.utils.book_append_sheet(wb, wsNombres, 'Listas de Nombres');
 
-  // 3. Sheet: SACEREGISTRO
+  // 3. Hoja: SACEREGISTRO (A1:B5)
   const saceData = [
-    ['CAMPO_CONFIGURACION', 'VALOR'],
-    ['USUARIO', settings.username || 'dcovarrubias'],
+    ['Insumos', 'Iteración 1'],
+    ['USUARIO', settings.username || ''],
     ['CONTRASEÑA', settings.password || ''],
     ['NAVEGADOR_SEGUNDO_PLANO', settings.headlessBrowser ? 'SI' : 'NO'],
-    ['URL_SAFI', settings.portalUrl || 'http://sace.corporativo.local/entrada.htm'],
+    ['URL_SAFI', settings.portalUrl || DEFAULT_SAFI_URL],
   ];
   const wsSace = XLSX.utils.aoa_to_sheet(saceData);
-  wsSace['!cols'] = [{ wch: 30 }, { wch: 45 }];
+  wsSace['!cols'] = [{ wch: 30 }, { wch: 54 }];
   XLSX.utils.book_append_sheet(wb, wsSace, 'SACEREGISTRO');
 
-  // 4. Sheet: actividad1 (Plantilla base maestra para clonar con los 13 campos de SACE)
+  // 4. Hoja: actividad1 (Plantilla base maestra A1:D16 con variables SACE y notas en Columna D)
   const currentDate =
     reportDate && reportDate.trim() !== ''
       ? reportDate.trim()
       : new Date().toISOString().split('T')[0];
 
   const actividadData = [
-    ['VARIABLE_SACE', 'Iteración 1'],
-    ['CP001_NOMBRE_ACTIVIDAD_INPUT', 'Apoyo pruebas QA cliente Progressa'],
-    ['CP001_CLIENTE_SELECT', 'Progressa'],
-    ['CP001_PROYECTO_SELECT', 'SIN PROYECTO'],
-    ['CP001_TIPO_TAREA_SELECT', 'FAB-PRUEBAS QA'],
-    ['CP001_NUMERO TICKET_INPUT', '0'],
-    ['CP001_CARTA_ENTENDIMIENTO_INPUT', '0'],
-    ['CP001_TIPO_AMBIENTE_SELECT', 'SIN AMBIENTE'],
-    ['CP001_DEPARTAMENTO_SELECT', 'Fábrica - QA'],
-    ['CP001_ES_FACTURABLE?_SELECT', 'No'],
-    ['CP001_CENTRO_DE_COSTO_SELECT', 'Control de Calidad'],
-    ['CP001_OTRO_TIPO_TAREA_INPUT', ''],
-    ['CP001_FECHA_INICIO_ACTIVIDAD_INPUT', currentDate],
-    ['CP001_FECHA_FIN_ACTIVIDAD_INPUT', currentDate],
-    ['CP001_NUMERO_HORAS_TRABAJADAS_INPUT', '02:30:00'],
-    ['CP001_DESCRIPCION_ACTIVIDAD_INPUT', 'Ejecución y soporte a pruebas integrales de QA en ambiente Staging'],
+    ['Insumos', 'Iteración 1', '', 'Notas / Guía de llenado'],
+    ['CP001 PROTOTITPO SACE', '', '', ''],
+    ['CP001_NOMBRE_ACTIVIDAD_INPUT', '', '', 'Título breve y descriptivo de la actividad realizada'],
+    ['CP001_CARTA_ENTENDIMIENTO_INPUT', '0', '', 'Colocar 0 si no aplica carta de entendimiento'],
+    ['CP001_TIPO_AMBIENTE_SELECT', 'SIN AMBIENTE', '', 'Valor predeterminado: SIN AMBIENTE'],
+    ['CP001_NUMERO TICKET_INPUT', '0', '', 'Colocar 0 si no aplica número de ticket'],
+    ['CP001_DEPARTAMENTO_SELECT', 'Fábrica - QA', '', 'Departamento responsable (ej. Fábrica - QA)'],
+    ['CP001_CLIENTE_SELECT', 'SIN CLIENTE', '', 'Copiar exactamente de la hoja Listas de Nombres (o SIN CLIENTE)'],
+    ['CP001_PROYECTO_SELECT', 'SIN PROYECTO', '', 'Valor predeterminado: SIN PROYECTO'],
+    ['CP001_TIPO_TAREA_SELECT', 'SELECCIONAR', '', 'Copiar exactamente de la hoja LISTA TAREAS'],
+    ['CP001_OTRO_TIPO_TAREA_INPUT', '', '', 'Llenar únicamente cuando el tipo de tarea sea OTRO'],
+    ['CP001_ES_FACTURABLE?_SELECT', 'No', '', 'Indicar Si o No (predeterminado: No)'],
+    ['CP001_CENTRO_DE_COSTO_SELECT', 'Control de Calidad', '', 'Centro de costo asignado (ej. Control de Calidad)'],
+    ['CP001_DESCRIPCION_ACTIVIDAD_INPUT', '', '', 'Descripción detallada y técnica de la actividad ejecutada'],
+    ['CP001_FECHA_INICIO_ACTIVIDAD_INPUT', currentDate, '', 'Fecha de la actividad en formato estricto YYYY-MM-DD'],
+    ['CP001_NUMERO_HORAS_TRABAJADAS_INPUT', '00:00:00', '', 'Duración en formato estricto HH:MM:SS (ej. 02:30:00)'],
   ];
   const wsActividad = XLSX.utils.aoa_to_sheet(actividadData);
-  wsActividad['!cols'] = [{ wch: 40 }, { wch: 65 }];
+  wsActividad['!cols'] = [{ wch: 40 }, { wch: 62 }, { wch: 4 }, { wch: 58 }];
   XLSX.utils.book_append_sheet(wb, wsActividad, 'actividad1');
 
   return wb;
@@ -874,11 +948,11 @@ export function injectTemplateAndExport(
   let wsSace = wb.Sheets['SACEREGISTRO'];
   if (!wsSace) {
     wsSace = XLSX.utils.aoa_to_sheet([
-      ['CAMPO_CONFIGURACION', 'VALOR'],
+      ['Insumos', 'Iteración 1'],
       ['USUARIO', settings.username || ''],
       ['CONTRASEÑA', settings.password || ''],
       ['NAVEGADOR_SEGUNDO_PLANO', settings.headlessBrowser ? 'SI' : 'NO'],
-      ['URL_SAFI', settings.portalUrl || 'http://sace.corporativo.local/entrada.htm'],
+      ['URL_SAFI', settings.portalUrl || DEFAULT_SAFI_URL],
     ]);
     XLSX.utils.book_append_sheet(wb, wsSace, 'SACEREGISTRO');
   } else {
@@ -916,7 +990,7 @@ export function injectTemplateAndExport(
           norm.includes('SACE') ||
           norm.includes('DIRECCION')
         ) {
-          setCell(wsSace, r, 1, settings.portalUrl || 'http://sace.corporativo.local/entrada.htm');
+          setCell(wsSace, r, 1, settings.portalUrl || DEFAULT_SAFI_URL);
           matchedSaceKeys.add('URL_SAFI');
         }
       }
@@ -937,7 +1011,7 @@ export function injectTemplateAndExport(
     }
     if (!matchedSaceKeys.has('URL_SAFI')) {
       setCell(wsSace, nextRow, 0, 'URL_SAFI');
-      setCell(wsSace, nextRow++, 1, settings.portalUrl || 'http://sace.corporativo.local/entrada.htm');
+      setCell(wsSace, nextRow++, 1, settings.portalUrl || DEFAULT_SAFI_URL);
     }
   }
 
@@ -992,23 +1066,23 @@ export function injectTemplateAndExport(
         setCell(sheet, item.rowIndex, 1, resolved);
       }
     } else {
-      // Fallback estándar completo con todos los 13 campos reglamentarios de SACE
+      // Fallback estándar completo con la estructura oficial de 16 filas SACE
       const fallbackMappings = [
+        ['CP001 PROTOTITPO SACE', ''],
         ['CP001_NOMBRE_ACTIVIDAD_INPUT', act.project || 'Apoyo general'],
+        ['CP001_CARTA_ENTENDIMIENTO_INPUT', '0'],
+        ['CP001_TIPO_AMBIENTE_SELECT', 'SIN AMBIENTE'],
+        ['CP001_NUMERO TICKET_INPUT', '0'],
+        ['CP001_DEPARTAMENTO_SELECT', 'Fábrica - QA'],
         ['CP001_CLIENTE_SELECT', act.client || 'SIN CLIENTE'],
         ['CP001_PROYECTO_SELECT', 'SIN PROYECTO'],
         ['CP001_TIPO_TAREA_SELECT', act.category || 'SELECCIONAR'],
-        ['CP001_NUMERO TICKET_INPUT', '0'],
-        ['CP001_CARTA_ENTENDIMIENTO_INPUT', '0'],
-        ['CP001_TIPO_AMBIENTE_SELECT', 'SIN AMBIENTE'],
-        ['CP001_DEPARTAMENTO_SELECT', 'Fábrica - QA'],
+        ['CP001_OTRO_TIPO_TAREA_INPUT', ''],
         ['CP001_ES_FACTURABLE?_SELECT', 'No'],
         ['CP001_CENTRO_DE_COSTO_SELECT', 'Control de Calidad'],
-        ['CP001_OTRO_TIPO_TAREA_INPUT', ''],
-        ['CP001_FECHA_INICIO_ACTIVIDAD_INPUT', currentDate],
-        ['CP001_FECHA_FIN_ACTIVIDAD_INPUT', currentDate],
-        ['CP001_NUMERO_HORAS_TRABAJADAS_INPUT', getActivityTimeHHMMSS(act)],
         ['CP001_DESCRIPCION_ACTIVIDAD_INPUT', act.description || ''],
+        ['CP001_FECHA_INICIO_ACTIVIDAD_INPUT', currentDate],
+        ['CP001_NUMERO_HORAS_TRABAJADAS_INPUT', getActivityTimeHHMMSS(act)],
       ];
       fallbackMappings.forEach(([key, val], idx) => {
         setCell(sheet, idx + 1, 0, key);
@@ -1017,10 +1091,10 @@ export function injectTemplateAndExport(
     }
 
     // 2. Encabezado e Iteración obligatoria en Fila 0 (Celda A1 y Celda B1)
-    // Celda A1: Conservar clave existente o colocar 'VARIABLE_SACE'
+    // Celda A1: Conservar clave existente o colocar 'Insumos'
     const currentA1 = getCellVal(sheet, 0, 0);
     if (!currentA1 || String(currentA1).trim() === '') {
-      setCell(sheet, 0, 0, 'VARIABLE_SACE');
+      setCell(sheet, 0, 0, 'Insumos');
     }
 
     // Celda B1: "Iteración N" estrictamente según el número correlativo de la hoja

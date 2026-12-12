@@ -37,7 +37,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
     initialSettings.headlessBrowser ?? false
   );
   const [portalUrl, setPortalUrl] = useState(
-    initialSettings.portalUrl || DEFAULT_PORTAL_URL
+    initialSettings.isConfigured ? initialSettings.portalUrl || '' : ''
   );
 
   const [templateFileName, setTemplateFileName] = useState<string | null>(
@@ -285,8 +285,9 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                     type="text"
                     value={portalUrl}
                     onChange={(e) => setPortalUrl(e.target.value)}
+                    placeholder={`ej. ${DEFAULT_PORTAL_URL}`}
                     required
-                    className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
+                    className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
                   />
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1">

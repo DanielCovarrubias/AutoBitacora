@@ -34,7 +34,7 @@ export const MisAjustesView: React.FC<MisAjustesViewProps> = ({
   const [password, setPassword] = useState(settings.password);
   const [showPassword, setShowPassword] = useState(false);
   const [headlessBrowser, setHeadlessBrowser] = useState(settings.headlessBrowser);
-  const [portalUrl, setPortalUrl] = useState(settings.portalUrl || DEFAULT_PORTAL_URL);
+  const [portalUrl, setPortalUrl] = useState(settings.portalUrl || '');
 
   const [templateFileName, setTemplateFileName] = useState<string | null>(
     settings.templateFileName
@@ -213,8 +213,9 @@ export const MisAjustesView: React.FC<MisAjustesViewProps> = ({
                     type="text"
                     value={portalUrl}
                     onChange={(e) => setPortalUrl(e.target.value)}
+                    placeholder={`ej. ${DEFAULT_PORTAL_URL}`}
                     required
-                    className="w-full pl-9 pr-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
+                    className="w-full pl-9 pr-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
                   />
                 </div>
               </div>

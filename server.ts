@@ -333,25 +333,35 @@ function parseRealContentFallback(
 ) {
   const clients = catalogs?.clients || [
     'SIN CLIENTE',
-    'Progressa',
-    'Banco Unión',
-    'Retail Payments',
-    'Financiera Central',
-    'Operaciones Internas',
-    'Célula DevOps / QA',
-    'Soporte Corporativo',
+    'Alborada Finanzas',
+    'Aldea Crediticia',
+    'Altiplano Pagos Digitales SA de CV',
+    'NEXOPAGO',
+    'FINEX',
+    'PRISMA FINANCIERO',
+    'TODOS',
   ];
 
   const tasks = catalogs?.tasks || [
     'SELECCIONAR',
-    'FAB-PRUEBAS QA',
-    'FAB-INTEGRACION DE RAMA',
-    'FAB-LIBERACION QA',
     'FAB-ACTIVIDAD EXPRESS',
-    'FAB-SOPORTE A PRODUCCION',
-    'FAB-REVISION DE CERTIFICADOS',
-    'FAB-SINCRONIZACION Y CIERRE',
+    'FAB-CAPACITACIONES E INDUCCION',
+    'FAB-HOJA DE LIBERACION',
+    'FAB-INFRAESTRUCTURA',
+    'FAB-INTEGRACION DE RAMA',
+    'FAB-INVESTIGACION DE UN TEMA',
+    'FAB-LIBERACION QA',
+    'FAB-LLAMADAS/SESIONES CON CLIENTES',
+    'FAB-PLANEACION',
+    'FAB-PRUEBAS INTEGRALES',
+    'FAB-PRUEBAS QA',
+    'FAB-SESION CON OTRAS AREAS',
+    'FAB-SESION DE SCRUM',
+    'FAB-SIN ACTIVIDAD',
+    'FAB-TRASLADOS POR VISTAS CON CLIENTES',
     'OTRO',
+    'PERMISO DE AUSENCIA',
+    'SIN TIPO DE TAREA',
   ];
 
   const blocks = segmentIntoRealBlocks(rawText);
@@ -365,29 +375,44 @@ function parseRealContentFallback(
     // 2. Detectar cliente de catálogos
     let matchedClient = 'SIN CLIENTE';
     for (const c of clients) {
-      if (c !== 'SIN CLIENTE' && block.toLowerCase().includes(c.toLowerCase())) {
+      if (c !== 'SIN CLIENTE' && c !== 'TODOS' && block.toLowerCase().includes(c.toLowerCase())) {
         matchedClient = c;
         break;
       }
     }
 
-    // 3. Detectar tipo de tarea según palabras clave del bloque
+    // 3. Detectar tipo de tarea según palabras clave del bloque (solo catálogo oficial de 19 tareas)
     let matchedTask = 'SELECCIONAR';
     const lowerBlock = block.toLowerCase();
-    if (lowerBlock.includes('prueba') || lowerBlock.includes('qa') || lowerBlock.includes('test')) {
-      matchedTask = 'FAB-PRUEBAS QA';
-    } else if (lowerBlock.includes('certificado') || lowerBlock.includes('ssl') || lowerBlock.includes('nginx') || lowerBlock.includes('tls')) {
-      matchedTask = 'FAB-REVISION DE CERTIFICADOS';
+    const pickTask = (preferred: string) =>
+      tasks.includes(preferred) ? preferred : 'SELECCIONAR';
+
+    if (lowerBlock.includes('integral')) {
+      matchedTask = pickTask('FAB-PRUEBAS INTEGRALES');
+    } else if (lowerBlock.includes('prueba') || lowerBlock.includes('qa') || lowerBlock.includes('test')) {
+      matchedTask = pickTask('FAB-PRUEBAS QA');
+    } else if (lowerBlock.includes('hoja de liberaci')) {
+      matchedTask = pickTask('FAB-HOJA DE LIBERACION');
+    } else if (lowerBlock.includes('certificado') || lowerBlock.includes('ssl') || lowerBlock.includes('nginx') || lowerBlock.includes('tls') || lowerBlock.includes('infraestructura') || lowerBlock.includes('servidor')) {
+      matchedTask = pickTask('FAB-INFRAESTRUCTURA');
     } else if (lowerBlock.includes('rama') || lowerBlock.includes('merge') || lowerBlock.includes('pull request') || lowerBlock.includes('folio') || lowerBlock.includes('hotfix')) {
-      matchedTask = 'FAB-INTEGRACION DE RAMA';
+      matchedTask = pickTask('FAB-INTEGRACION DE RAMA');
     } else if (lowerBlock.includes('liberaci') || lowerBlock.includes('deploy') || lowerBlock.includes('despliegue') || lowerBlock.includes('pase')) {
-      matchedTask = 'FAB-LIBERACION QA';
-    } else if (lowerBlock.includes('soporte') || lowerBlock.includes('incidencia') || lowerBlock.includes('error') || lowerBlock.includes('bug')) {
-      matchedTask = 'FAB-SOPORTE A PRODUCCION';
-    } else if (lowerBlock.includes('cierre') || lowerBlock.includes('concilia') || lowerBlock.includes('bitacora') || lowerBlock.includes('standup') || lowerBlock.includes('sincroniz')) {
-      matchedTask = 'FAB-SINCRONIZACION Y CIERRE';
-    } else if (lowerBlock.includes('express') || lowerBlock.includes('rapida') || lowerBlock.includes('urgente')) {
-      matchedTask = 'FAB-ACTIVIDAD EXPRESS';
+      matchedTask = pickTask('FAB-LIBERACION QA');
+    } else if (lowerBlock.includes('scrum') || lowerBlock.includes('daily') || lowerBlock.includes('standup')) {
+      matchedTask = pickTask('FAB-SESION DE SCRUM');
+    } else if (lowerBlock.includes('llamada') || lowerBlock.includes('sesion con cliente') || lowerBlock.includes('sesión con cliente')) {
+      matchedTask = pickTask('FAB-LLAMADAS/SESIONES CON CLIENTES');
+    } else if (lowerBlock.includes('planeaci') || lowerBlock.includes('planning')) {
+      matchedTask = pickTask('FAB-PLANEACION');
+    } else if (lowerBlock.includes('investigaci') || lowerBlock.includes('análisis') || lowerBlock.includes('analisis')) {
+      matchedTask = pickTask('FAB-INVESTIGACION DE UN TEMA');
+    } else if (lowerBlock.includes('capacitaci') || lowerBlock.includes('inducci')) {
+      matchedTask = pickTask('FAB-CAPACITACIONES E INDUCCION');
+    } else if (lowerBlock.includes('otra area') || lowerBlock.includes('otras areas') || lowerBlock.includes('otras áreas') || lowerBlock.includes('sincroniz')) {
+      matchedTask = pickTask('FAB-SESION CON OTRAS AREAS');
+    } else if (lowerBlock.includes('express') || lowerBlock.includes('rapida') || lowerBlock.includes('urgente') || lowerBlock.includes('soporte') || lowerBlock.includes('incidencia')) {
+      matchedTask = pickTask('FAB-ACTIVIDAD EXPRESS');
     }
 
     // 4. PROTOCOLO UNIVERSAL DE RESOLUCIÓN TEMPORAL
@@ -537,8 +562,8 @@ app.post('/api/analyze', async (req, res) => {
     // Si GenAI está disponible, extraer con modelo oficial gemini-3.8-flash
     if (ai) {
       try {
-        const clientOptions = catalogs?.clients ? catalogs.clients.join(', ') : 'SIN CLIENTE, Progressa, Banco Unión, Retail Payments, Financiera Central, Operaciones Internas, Célula DevOps / QA, Soporte Corporativo';
-        const taskOptions = catalogs?.tasks ? catalogs.tasks.join(', ') : 'SELECCIONAR, FAB-PRUEBAS QA, FAB-INTEGRACION DE RAMA, FAB-LIBERACION QA, FAB-ACTIVIDAD EXPRESS, FAB-SOPORTE A PRODUCCION, FAB-REVISION DE CERTIFICADOS, FAB-SINCRONIZACION Y CIERRE, OTRO';
+        const clientOptions = catalogs?.clients ? catalogs.clients.join(', ') : 'SIN CLIENTE, Alborada Finanzas, Aldea Crediticia, NEXOPAGO, FINEX, PRISMA FINANCIERO, TODOS';
+        const taskOptions = catalogs?.tasks ? catalogs.tasks.join(', ') : 'SELECCIONAR, FAB-ACTIVIDAD EXPRESS, FAB-CAPACITACIONES E INDUCCION, FAB-HOJA DE LIBERACION, FAB-INFRAESTRUCTURA, FAB-INTEGRACION DE RAMA, FAB-INVESTIGACION DE UN TEMA, FAB-LIBERACION QA, FAB-LLAMADAS/SESIONES CON CLIENTES, FAB-PLANEACION, FAB-PRUEBAS INTEGRALES, FAB-PRUEBAS QA, FAB-SESION CON OTRAS AREAS, FAB-SESION DE SCRUM, FAB-SIN ACTIVIDAD, FAB-TRASLADOS POR VISTAS CON CLIENTES, OTRO, PERMISO DE AUSENCIA, SIN TIPO DE TAREA';
 
         const promptText = `Eres un arquitecto de minería de procesos (process mining) y auditor técnico de bitácoras oficiales de ingeniería en SACE (Sistema de Administración y Control de Entregables).
 Tu tarea es analizar el insumo técnico suministrado (chats de mensajería, hilos de correo, notas informales o minutas estructuradas) y extraer las actividades reales aplicando estrictamente el siguiente:
