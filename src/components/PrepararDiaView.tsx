@@ -261,17 +261,23 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
   };
 
   const handleLoadSampleFile = () => {
-    const sampleContent =
-      'HILO DE SOPORTE - INCIDENCIA DEV-1184:\n' +
-      '[09:10] Líder: Por favor integrar folio DEV-1184 para el pase a producción\n' +
-      '[10:05] Enrique: Revisando logs y aplicando parche en ambiente de pruebas\n' +
-      '[11:48] Enrique: Ya quedó integrado y desplegado satisfactoriamente\n\n' +
-      'PRUEBAS QA:\n' +
-      'Se dedicaron 45 minutos a pruebas de regresión en pasarela de pagos (INC-4029)\n\n' +
-      'PASE A PRODUCCIÓN:\n' +
-      '[14:00] Se dio visto bueno al pase de versión en cliente NEXOPAGO';
+    const sampleContent = [
+      'apuntes del dia - jornada operativa (pendiente subir al SACE)',
+      '',
+      '9:00 a 10:30 estuve revisando lo del folio 8412 de Alborada Finanzas, el ambiente de QA estaba lentisimo y tuve que reiniciar el servicio de colas dos veces para que pasaran las pruebas de dispersion. al final si quedo validado el flujo principal.',
+      '',
+      'despues me fui por un cafe y entre a la llamada de seguimiento con el equipo de Finnovar, nos echamos 1 hora y media viendo porque no les cuadraba el reporte de conciliacion (resulto que tenian mal un filtro de fecha en su consulta, pero igual documente la evidencia).',
+      '',
+      '12:30 - 13:30 apoye a los de infraestructura con la revision de certificados SSL que estaban por vencer en el portal de Prisma Financiero, me pasaron el .pfx nuevo y validamos que levantara sin alertas en pre-produccion.',
+      '',
+      '14:30 a 16:00 sesion tecnica de seguimiento con ENERGAS sobre el folio 9045 para revisar hallazgos de pruebas integrales y criterios de liberacion en pre-produccion, quedo todo sin bloqueos.',
+      '',
+      'en la tarde de 16:00 a 18:00 integre la rama del hotfix DEV-2190 para Nexopago, hubo un conflicto menor en el archivo de configuracion pero lo resolvimos con el lider tecnico y dejamos lista la hoja de liberacion.',
+      '',
+      '18:00 a 18:30 cierre rapido del dia, actualizacion de estatus en el tablero de scrum y verificacion de que no quedaran tickets criticos pendientes.',
+    ].join('\n');
 
-    const sampleName = 'hilos_soporte_18oct.txt';
+    const sampleName = 'notas_jornada_soporte.txt';
     const sampleSize = sampleContent.length;
 
     if (uploadedFiles.some((item) => item.name === sampleName && item.size === sampleSize)) {
@@ -291,7 +297,7 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
     setUploadedFiles((prev) =>
       prev.some((p) => p.name === sample.name && p.size === sample.size) ? prev : [...prev, sample]
     );
-    triggerToast('Archivo con hilos cronológicos y tiempos reales cargado.');
+    triggerToast('Archivo de ejemplo cargado: notas_jornada_soporte.txt');
   };
 
   const handleLoadSampleNotes = () => {
@@ -318,24 +324,24 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
       const cliqPayload = cliqSynced
         ? [
             {
-              channel: '#soporte-qa',
+              channel: '#soporte-qa-release',
               text:
-                '[09:10] Líder: Por favor apoyar en pruebas integrales QA módulo de pagos (INC-4029)\n' +
-                '[09:40] QA: Verificando ambiente Staging y resolución de incidencias en autenticación\n' +
-                '[10:45] Ingeniero: Pruebas de regresión concluidas y validadas en Staging',
+                '[09:00] Carlos Ruiz (Líder Técnico): Buen día equipo, por favor apóyennos con la revisión y pruebas QA del Folio 8412 de Alborada Finanzas en ambiente de QA.\n' +
+                '[09:45] Enrique (Release Management): Revisando logs y reiniciando el servicio de colas para estabilizar el entorno de dispersión.\n' +
+                '[11:00] Enrique (Release Management): Listo Carlos, ya quedó validado el flujo principal de dispersión del Folio 8412 para Alborada Finanzas.',
             },
             {
-              channel: '#release-prod',
+              channel: '#despliegues-prod',
               text:
-                '[11:00] QA: Se solicita pase de hotfix DEV-1184 para módulo de transferencias\n' +
-                '[11:35] DevOps: Revisando ramas y conciliando logs en pre-producción\n' +
-                '[13:38] Enrique: Ya quedó integrado y desplegado en producción con logs conciliados',
+                '[11:30] Sofía Navarro (QA): Nos acaban de autorizar la integración de rama del hotfix DEV-2190 para el cliente NEXOPAGO, se requiere dejar lista la hoja de liberación.\n' +
+                '[12:20] Enrique (Release Management): Resolviendo un conflicto menor en el archivo de configuración junto con el líder técnico.\n' +
+                '[13:30] Enrique (Release Management): Integración de rama del hotfix DEV-2190 completada y hoja de liberación lista para NEXOPAGO.',
             },
             {
-              channel: '#daily-standup',
+              channel: '#daily-scrum',
               text:
-                '[16:30] Standup de sincronización técnica diaria con el equipo\n' +
-                '[17:00] Fin de llamada y alineación de entregables',
+                '[17:00] Carlos Ruiz (Líder Técnico): Arrancamos la sesión diaria de Scrum para revisar el estatus del tablero y cierre operativo del día.\n' +
+                '[17:30] Enrique (Release Management): Tablero de Scrum actualizado y sin tickets críticos pendientes para el cierre.',
             },
           ]
         : [];
@@ -615,9 +621,14 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                     <MessageSquare className="w-3.5 h-3.5" />
                   </div>
                   <div className="min-w-0">
-                    <span className="text-xs font-semibold text-slate-900 block leading-tight truncate">
-                      Vía 1: Mensajes de Zoho Cliq
-                    </span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-xs font-semibold text-slate-900 leading-tight truncate">
+                        Vía 1: Mensajes de Zoho Cliq
+                      </span>
+                      <span className="shrink-0 bg-orange-100/80 text-orange-800 border border-orange-200 text-[10px] font-semibold px-1.5 py-0.5 rounded leading-none">
+                        Simulación · Demo
+                      </span>
+                    </div>
                     <span className="text-[11px] text-slate-500 block truncate">
                       Canales de soporte, llamadas y despliegues
                     </span>
@@ -655,19 +666,23 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                 )}
               </button>
 
+              <p className="text-[10.5px] leading-snug text-slate-600 bg-orange-50/70 border border-orange-200/70 rounded-md px-2.5 py-1.5">
+                Nota de prototipo: Esta sincronización es una simulación de prueba para ilustrar cómo operaría la integración automática con Zoho Cliq. Para procesar insumos reales, utiliza la Vía 2 o la Vía 3.
+              </p>
+
               {cliqSynced && (
                 <div className="space-y-1.5 pt-1 border-t border-orange-200/50">
                   <div className="space-y-1 text-[11px] text-slate-600">
                     <div className="flex items-center justify-between text-slate-700 font-medium">
-                      <span>#soporte-qa [09:10 - 10:45]</span>
-                      <span className="text-emerald-700 font-semibold font-mono tabular-nums text-[10px]">INC-4029 · 01:35:00</span>
+                      <span>#soporte-qa-release [09:00 - 11:00]</span>
+                      <span className="text-emerald-700 font-semibold font-mono tabular-nums text-[10px]">Folio 8412 · 02:00:00</span>
                     </div>
                     <div className="flex items-center justify-between text-slate-700 font-medium">
-                      <span>#release-prod [11:00 - 13:38]</span>
-                      <span className="text-emerald-700 font-semibold font-mono tabular-nums text-[10px]">DEV-1184 · 02:38:00</span>
+                      <span>#despliegues-prod [11:30 - 13:30]</span>
+                      <span className="text-emerald-700 font-semibold font-mono tabular-nums text-[10px]">DEV-2190 · 02:00:00</span>
                     </div>
                     <div className="flex items-center justify-between text-slate-700 font-medium">
-                      <span>#daily-standup [16:30 - 17:00]</span>
+                      <span>#daily-scrum [17:00 - 17:30]</span>
                       <span className="text-slate-500 font-mono tabular-nums text-[10px]">00:30:00</span>
                     </div>
                   </div>

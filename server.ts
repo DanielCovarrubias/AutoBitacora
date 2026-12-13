@@ -3330,10 +3330,17 @@ app.post('/api/analyze', async (req, res) => {
       if (cliqMessages && Array.isArray(cliqMessages)) {
         combinedText = cliqMessages
           .map((m: any) => `[${m.channel || 'Canal'}]: ${m.text || ''}`)
-          .join('\n');
+          .join('\n\n');
       } else {
         combinedText =
-          '#soporte-qa: Resolución de incidencia en pasarela INC-4029\n#release-prod: Despliegue de hotfix DEV-1184\n#daily-standup: Sincronización matutina';
+          '[#soporte-qa-release]: [09:00] Carlos Ruiz (Líder Técnico): Buen día equipo, por favor apóyennos con la revisión y pruebas QA del Folio 8412 de Alborada Finanzas en ambiente de QA.\n' +
+          '[09:45] Enrique (Release Management): Revisando logs y reiniciando el servicio de colas para estabilizar el entorno de dispersión.\n' +
+          '[11:00] Enrique (Release Management): Listo Carlos, ya quedó validado el flujo principal de dispersión del Folio 8412 para Alborada Finanzas.\n\n' +
+          '[#despliegues-prod]: [11:30] Sofía Navarro (QA): Nos acaban de autorizar la integración de rama del hotfix DEV-2190 para el cliente NEXOPAGO, se requiere dejar lista la hoja de liberación.\n' +
+          '[12:20] Enrique (Release Management): Resolviendo un conflicto menor en el archivo de configuración junto con el líder técnico.\n' +
+          '[13:30] Enrique (Release Management): Integración de rama del hotfix DEV-2190 completada y hoja de liberación lista para NEXOPAGO.\n\n' +
+          '[#daily-scrum]: [17:00] Carlos Ruiz (Líder Técnico): Arrancamos la sesión diaria de Scrum para revisar el estatus del tablero y cierre operativo del día.\n' +
+          '[17:30] Enrique (Release Management): Tablero de Scrum actualizado y sin tickets críticos pendientes para el cierre.';
       }
     } else {
       // 'all'
@@ -3390,7 +3397,7 @@ app.post('/api/analyze', async (req, res) => {
       if (cliqMessages && Array.isArray(cliqMessages)) {
         const cliqText = cliqMessages
           .map((m: any) => `[${m.channel || 'Canal'}]: ${m.text || ''}`)
-          .join('\n');
+          .join('\n\n');
         combinedText += `\n[Zoho Cliq]:\n${cliqText}\n`;
         fileEntries.push({ name: 'zoho_cliq.txt', text: cliqText, isOcr: false });
       }
