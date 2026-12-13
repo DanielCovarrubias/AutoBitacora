@@ -465,20 +465,20 @@ export const RevisarDescargarView: React.FC<RevisarDescargarViewProps> = ({
             </div>
           </div>
 
-          {/* Card 2: Plantilla Base & Motor Dinámico Agnóstico */}
+          {/* Card 2: Plantilla Base & Formato de Salida */}
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
             <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-              <span className="font-semibold">Motor de Inyección</span>
+              <span className="font-semibold">Formato de Salida</span>
               <Cpu className="w-3.5 h-3.5 text-blue-600" />
             </div>
             <div className="text-sm font-bold text-slate-900 truncate flex items-center gap-1.5">
-              <span>Motor Dinámico Agnóstico</span>
+              <span>Plantilla Lista para SACE</span>
               <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-blue-100 text-blue-800">
                 SheetJS
               </span>
             </div>
             <p className="mt-2 text-xs text-slate-600">
-              Inyecta directamente el texto <strong>HH:MM:SS</strong> en <strong>CP001_NUMERO_HORAS_TRABAJADAS_INPUT</strong> sin redondeos.
+              Escribe las horas exactas en formato <strong>HH:MM:SS</strong> dentro de tu plantilla sin redondeos ni alterar sus fórmulas.
             </p>
           </div>
 

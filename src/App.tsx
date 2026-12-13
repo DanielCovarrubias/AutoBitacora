@@ -17,7 +17,6 @@ import { PrepararDiaView } from './components/PrepararDiaView';
 import { RevisarDescargarView } from './components/RevisarDescargarView';
 import { MisAjustesView } from './components/MisAjustesView';
 import { TemplateUploadModal } from './components/TemplateUploadModal';
-import { ShieldCheck } from 'lucide-react';
 
 export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
@@ -149,15 +148,11 @@ export default function App() {
       {/* Clean Corporate Footer - Displayed on scrolling views, hidden in preparar fixed app-shell */}
       {currentTab !== 'preparar' && (
         <footer className="mt-auto border-t border-slate-200 bg-white py-4 text-xs text-slate-500">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-slate-700">AutoBitácora</span>
               <span>·</span>
               <span>Reporte diario de actividades para soporte y desarrollo</span>
-            </div>
-            <div className="flex items-center gap-2 text-slate-500">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Toda tu información se guarda de forma segura en este navegador</span>
             </div>
           </div>
         </footer>

@@ -102,7 +102,11 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
   // Estado del proceso de análisis IA independiente y OCR de imágenes
   const [analyzingSource, setAnalyzingSource] = useState<string | null>(null);
   const [ocrStatusMessage, setOcrStatusMessage] = useState<string | null>(null);
+  const [analysisStageMessage, setAnalysisStageMessage] = useState<string | null>(null);
   const [analysisSuccessNotice, setAnalysisSuccessNotice] = useState<string | null>(null);
+
+  const activeProgressMessage =
+    ocrStatusMessage || analysisStageMessage || 'Clasificando actividades y tiempos...';
 
   // Cálculo estricto de tiempo en segundos (meta: 08:00:00 exactas)
   const totalSeconds = useMemo(() => {
@@ -319,6 +323,36 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
     setOcrStatusMessage(null);
     setAnalysisSuccessNotice(null);
 
+    const hasFilesForAnalysis =
+      (sourceType === 'files' || sourceType === 'all') && uploadedFiles.length > 0;
+    let phase2Timer: ReturnType<typeof setTimeout> | null = null;
+    let phase3Timer: ReturnType<typeof setTimeout> | null = null;
+    const clearPhaseTimers = () => {
+      if (phase2Timer) {
+        clearTimeout(phase2Timer);
+        phase2Timer = null;
+      }
+      if (phase3Timer) {
+        clearTimeout(phase3Timer);
+        phase3Timer = null;
+      }
+    };
+
+    if (hasFilesForAnalysis) {
+      setAnalysisStageMessage('Leyendo documentos y capturas...');
+      phase2Timer = setTimeout(() => {
+        setAnalysisStageMessage('Clasificando actividades y tiempos...');
+      }, 500);
+      phase3Timer = setTimeout(() => {
+        setAnalysisStageMessage('Consolidando bitácora del día...');
+      }, 2200);
+    } else {
+      setAnalysisStageMessage('Clasificando actividades y tiempos...');
+      phase3Timer = setTimeout(() => {
+        setAnalysisStageMessage('Consolidando bitácora del día...');
+      }, 1400);
+    }
+
     try {
       const catalogs = extractCatalogsFromWorkbook(settings);
       const cliqPayload = cliqSynced
@@ -387,7 +421,9 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
       // Si el servidor opera en modo de respaldo local (sin API Key o fallo de Gemini),
       // ejecutar OCR en el navegador (Tesseract.js spa+eng) manteniendo el indicador activo
       if (data?.needsClientOcr && hasPendingImages) {
-        setOcrStatusMessage('Extrayendo texto de imagen...');
+        clearPhaseTimers();
+        setAnalysisStageMessage('Leyendo documentos y capturas...');
+        setOcrStatusMessage('Leyendo documentos y capturas...');
         const enrichedFiles: UploadedFileItem[] = [];
 
         for (const f of uploadedFiles) {
@@ -399,8 +435,8 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
               (pct) => {
                 setOcrStatusMessage(
                   pct > 0 && pct < 100
-                    ? `Extrayendo texto de imagen... (${pct}%)`
-                    : 'Extrayendo texto de imagen...'
+                    ? `Leyendo documentos y capturas... (${pct}%)`
+                    : 'Leyendo documentos y capturas...'
                 );
               }
             );
@@ -415,9 +451,17 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
 
         // Persistir texto OCR en el estado local para no repetir lectura si se vuelve a analizar
         setUploadedFiles(enrichedFiles);
-        setOcrStatusMessage('Extrayendo texto de imagen...');
+        setOcrStatusMessage(null);
+        setAnalysisStageMessage('Clasificando actividades y tiempos...');
+        phase3Timer = setTimeout(() => {
+          setAnalysisStageMessage('Consolidando bitácora del día...');
+        }, 1200);
         data = await sendAnalyzeRequest(enrichedFiles, false, true);
       }
+
+      clearPhaseTimers();
+      setOcrStatusMessage(null);
+      setAnalysisStageMessage('Consolidando bitácora del día...');
 
       const newItems: DailyActivity[] = data.activities || [];
 
@@ -456,8 +500,10 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
       console.error('Error al analizar:', err);
       triggerToast(err.message || 'Error al procesar insumos');
     } finally {
+      clearPhaseTimers();
       setAnalyzingSource(null);
       setOcrStatusMessage(null);
+      setAnalysisStageMessage(null);
     }
   };
 
@@ -696,8 +742,8 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                   >
                     {analyzingSource === 'cliq' ? (
                       <>
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-orange-800" />
-                        <span>Analizando chats de Cliq...</span>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-orange-800 shrink-0" />
+                        <span>{activeProgressMessage}</span>
                       </>
                     ) : (
                       <>
@@ -868,8 +914,8 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                 >
                   {analyzingSource === 'files' ? (
                     <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-700" />
-                      <span>{ocrStatusMessage || 'Analizando contenido de archivos...'}</span>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-700 shrink-0" />
+                      <span>{activeProgressMessage}</span>
                     </>
                   ) : (
                     <>
@@ -949,8 +995,8 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                   >
                     {analyzingSource === 'text' ? (
                       <>
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-700" />
-                        <span>Analizando notas...</span>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-700 shrink-0" />
+                        <span>{activeProgressMessage}</span>
                       </>
                     ) : (
                       <>
@@ -978,8 +1024,8 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
             >
               {analyzingSource === 'all' ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>{ocrStatusMessage || 'Analizando todos los insumos...'}</span>
+                  <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+                  <span>{activeProgressMessage}</span>
                 </>
               ) : (
                 <>
@@ -1055,10 +1101,24 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
 
           {/* Listado de Actividades Generadas - ÚNICO COMPONENTE CON SCROLL VERTICAL */}
           <div className="flex-1 min-h-0 overflow-y-auto py-2 pr-1 space-y-2">
-            {ocrStatusMessage && (
-              <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold animate-in fade-in duration-200">
-                <RefreshCw className="w-4 h-4 animate-spin text-blue-600 shrink-0" />
-                <span>{ocrStatusMessage}</span>
+            {analyzingSource !== null && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-start gap-2.5 px-3 py-2.5 rounded-lg bg-blue-50/90 border border-blue-200/90 text-blue-900 animate-in fade-in duration-200"
+              >
+                <RefreshCw className="w-4 h-4 animate-spin text-blue-600 shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-blue-900 leading-snug">
+                      {activeProgressMessage}
+                    </span>
+                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse shrink-0" />
+                  </div>
+                  <p className="text-[11px] text-blue-700/85 mt-0.5 leading-snug">
+                    La lectura de múltiples archivos o imágenes puede tomar unos segundos.
+                  </p>
+                </div>
               </div>
             )}
             {activities.length === 0 ? (
