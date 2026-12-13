@@ -611,9 +611,9 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
             </p>
           </div>
 
-          {/* Cuerpo Elástico de Insumos: Vía 1 compacta + Vía 2 y Vía 3 expandiéndose proporcionalmente sin vacíos */}
+          {/* Cuerpo Scrollable de Insumos: Cada tarjeta conserva su altura intrínseca completa */}
           <div className="flex-1 min-h-0 flex flex-col gap-2.5 py-2.5 overflow-y-auto pr-0.5">
-            {/* VÍA 1: Zoho Cliq (Bloque compacto fijo) */}
+            {/* VÍA 1: Zoho Cliq */}
             <div className="shrink-0 p-2.5 rounded-lg bg-slate-50/80 border border-slate-200/90 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
@@ -710,8 +710,8 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
               )}
             </div>
 
-            {/* VÍA 2: Archivos o Capturas del Día (Expansión flexible proporcional) */}
-            <div className="flex-[1.05] min-h-[175px] flex flex-col p-3 rounded-xl bg-gradient-to-b from-blue-50/50 to-slate-50/80 border border-blue-200/90 space-y-2">
+            {/* VÍA 2: Archivos o Capturas del Día (Altura intrínseca sin encogimiento) */}
+            <div className="shrink-0 flex flex-col p-3 rounded-xl bg-gradient-to-b from-blue-50/50 to-slate-50/80 border border-blue-200/90 space-y-2">
               {/* Header de Vía 2 */}
               <div className="shrink-0 flex flex-col gap-0.5">
                 <div className="flex items-center justify-between gap-2">
@@ -750,7 +750,7 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                 className="hidden"
               />
 
-              {/* Dropzone ELÁSTICO, AMPLIO Y ERGONÓMICO */}
+              {/* Dropzone con adaptación proporcional según existencia de archivos cargados */}
               <div
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -766,21 +766,33 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                   handleFileUpload(e.dataTransfer.files);
                 }}
                 onClick={() => fileInputRef.current?.click()}
-                className={`group flex-1 min-h-[108px] flex flex-col items-center justify-center border-2 border-dashed rounded-xl py-4 px-4 text-center cursor-pointer transition-all duration-200 select-none ${
+                className={`group shrink-0 flex flex-col items-center justify-center border-2 border-dashed rounded-xl text-center cursor-pointer transition-all duration-200 select-none ${
+                  uploadedFiles.length > 0
+                    ? 'min-h-[78px] py-2.5 px-3'
+                    : 'min-h-[116px] py-4 px-4'
+                } ${
                   isDragging
                     ? 'border-blue-600 bg-blue-100/80 ring-4 ring-blue-500/20 scale-[1.01] shadow-md'
                     : 'border-blue-300/90 hover:border-blue-500 bg-white hover:bg-blue-50/40'
                 }`}
               >
-                {/* Icono central prominente */}
+                {/* Icono central */}
                 <div
-                  className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all duration-200 mb-2 ${
+                  className={`rounded-xl flex items-center justify-center transition-all duration-200 ${
+                    uploadedFiles.length > 0 ? 'w-8 h-8 mb-1' : 'w-11 h-11 mb-2'
+                  } ${
                     isDragging
                       ? 'bg-blue-600 text-white scale-110'
                       : 'bg-blue-50 text-blue-600 group-hover:bg-blue-100 group-hover:scale-105'
                   }`}
                 >
-                  <FileUp className="w-5 h-5 stroke-[2.2]" />
+                  <FileUp
+                    className={
+                      uploadedFiles.length > 0
+                        ? 'w-4 h-4 stroke-[2.2]'
+                        : 'w-5 h-5 stroke-[2.2]'
+                    }
+                  />
                 </div>
 
                 {/* Llamado a la acción */}
@@ -796,14 +808,18 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
                 </p>
 
                 {/* Formatos admitidos como metadata limpia */}
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p
+                  className={`text-[11px] text-slate-500 ${
+                    uploadedFiles.length > 0 ? 'mt-0.5' : 'mt-1'
+                  }`}
+                >
                   Word (.docx) · PDF · Imágenes (.png, .jpg) · Texto (.txt, .md)
                 </p>
               </div>
 
               {/* Lista de archivos subidos */}
               {uploadedFiles.length > 0 && (
-                <div className="shrink-0 space-y-1 max-h-24 overflow-y-auto pr-0.5">
+                <div className="shrink-0 space-y-1 max-h-32 overflow-y-auto pr-0.5">
                   <div className="text-[11px] font-semibold text-slate-700 px-0.5">
                     Archivos listos ({uploadedFiles.length}):
                   </div>
@@ -865,12 +881,8 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
               </div>
             </div>
 
-            {/* VÍA 3: Pegado rápido / notas de bloc (Expansión flexible cuando está abierto; colapsable) */}
-            <div
-              className={`border border-slate-200/90 rounded-xl overflow-hidden bg-slate-50/60 flex flex-col ${
-                showQuickNotes ? 'flex-[1.15] min-h-[195px]' : 'shrink-0'
-              }`}
-            >
+            {/* VÍA 3: Pegado rápido / notas de bloc (Altura intrínseca sin encogimiento; colapsable) */}
+            <div className="shrink-0 border border-slate-200/90 rounded-xl overflow-hidden bg-slate-50/60 flex flex-col">
               <div className="w-full px-3 py-2 flex flex-col gap-0.5 shrink-0 hover:bg-slate-100/70 transition-colors">
                 <div className="flex items-center justify-between gap-2">
                   <button
@@ -919,12 +931,13 @@ export const PrepararDiaView: React.FC<PrepararDiaViewProps> = ({
               </div>
 
               {showQuickNotes && (
-                <div className="flex-1 min-h-0 flex flex-col gap-2 p-3 pt-2 bg-white border-t border-slate-200">
+                <div className="shrink-0 flex flex-col gap-2 p-3 pt-2 bg-white border-t border-slate-200">
                   <textarea
                     value={quickNotesText}
                     onChange={(e) => setQuickNotesText(e.target.value)}
                     placeholder={QUICK_NOTES_PLACEHOLDER}
-                    className="flex-1 min-h-[112px] w-full p-2.5 text-[11.5px] bg-slate-50 border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400/95 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 resize-none leading-relaxed"
+                    rows={5}
+                    className="min-h-[132px] w-full p-2.5 text-[11.5px] bg-slate-50 border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400/95 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 resize-y leading-relaxed"
                   />
 
                   {/* BOTÓN DEDICADO DE ACCIÓN VÍA 3 */}
